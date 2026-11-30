@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { authCookieOptions } from "@/lib/auth-cookies";
 import { supabaseAdmin } from "@/lib/supabase";
 import { provisionTradingAccountForPurchase } from "@/lib/account-provisioning";
 import { LEGACY_REF_COOKIES, REF_COOKIE, isUuid, referralUrl, type ClaimResult, type ReferralSummary } from "@/lib/referral-link";
@@ -28,6 +29,7 @@ export async function getSessionUser() {
         }
       },
     },
+    cookieOptions: authCookieOptions,
   });
   const {
     data: { user },

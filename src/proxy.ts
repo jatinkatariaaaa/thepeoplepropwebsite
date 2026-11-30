@@ -12,6 +12,30 @@ const PUBLIC_SECTIONS = new Set([
 ]);
 
 export async function proxy(request: NextRequest) {
+  return clearHostOnlyAuthCookies(request, await refreshSession(request));
+}
+
+/** Marks a browser whose host-only login cookies were already cleared. */
+const SCOPE_MARK = "tpp_auth_scope";
+
+/**
+ * After the move to a new Vercel team (2026-11-30) the site ran for a few hours without
+ * NEXT_PUBLIC_COOKIE_DOMAIN and wrote the login cookie for www.thepeopleprop.live only. Next to the
+ * shared .thepeopleprop.live cookie that copy makes the browser refresh a dead token in a loop
+ * ("Refresh Token Not Found", then Supabase rate-limits the logins). Once per browser, expire every
+ * host-only sb-* cookie; the shared cookie is a separate cookie (it has a Domain) and stays.
+ */
+function clearHostOnlyAuthCookies(request: NextRequest, response: NextResponse) {
+  const domain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN;
+  if (!domain || request.cookies.has(SCOPE_MARK)) return response;
+  const names = new Set(request.cookies.getAll().map((c) => c.name).filter((n) => n.startsWith("sb-")));
+  // set the mark first: cookies.set rewrites the Set-Cookie headers, the raw ones below must come after
+  response.cookies.set(SCOPE_MARK, "1", { domain, path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax", secure: true, httpOnly: true });
+  for (const name of names) response.headers.append("set-cookie", `${name}=; Path=/; Max-Age=0; SameSite=Lax; Secure`);
+  return response;
+}
+
+async function refreshSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (PUBLIC_SECTIONS.has(path.split("/")[1]) || path === "/api/programs") {
     return NextResponse.next();

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { authCookieOptions } from "@/lib/auth-cookies";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { calculateAccountMetrics, type MetricsTradeRow } from "@/lib/account-metrics";
@@ -30,6 +31,7 @@ async function getAuthenticatedUser() {
           });
         },
       },
+      cookieOptions: authCookieOptions,
     }
   );
 

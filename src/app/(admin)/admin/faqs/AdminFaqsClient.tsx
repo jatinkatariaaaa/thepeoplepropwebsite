@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import { authCookieOptions } from "@/lib/auth-cookies";
 import { Plus, Trash2, Edit2, Check, X } from "lucide-react";
 
 export function AdminFaqsClient({ initialFaqs }: { initialFaqs: any[] }) {
@@ -28,7 +29,8 @@ export function AdminFaqsClient({ initialFaqs }: { initialFaqs: any[] }) {
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookieOptions: authCookieOptions }
   );
 
   async function handleSave() {

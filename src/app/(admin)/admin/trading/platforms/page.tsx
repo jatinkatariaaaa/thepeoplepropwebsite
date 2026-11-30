@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { refreshPublicSiteData } from "@/lib/site-data-client";
 import { createBrowserClient } from "@supabase/ssr";
+import { authCookieOptions } from "@/lib/auth-cookies";
 import { Button } from "@/components/ui/Button";
 import { Plus, Edit2, Boxes, X, Wifi, Activity, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,8 @@ export default function PlatformsAdminPage() {
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookieOptions: authCookieOptions }
   );
 
   useEffect(() => {
