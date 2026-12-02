@@ -5,6 +5,7 @@ import Link from "@/components/IntentLink";
 import { Trophy, Calendar, Eye, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Chip, Empty, Panel, PanelHead, Prop, Spinner, btn, segment } from "./glass";
+import { terminalLink } from "@/lib/terminal-link";
 
 type DashboardAccount = {
   id: string;
@@ -201,15 +202,16 @@ export function ActiveAccounts({
 
                   {/* Actions */}
                   <div className="mt-auto flex flex-col gap-2.5 px-4 pb-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-end sm:px-5 sm:pb-5">
-                    <Link
+                    <a
                       className="w-full min-[420px]:w-auto"
-                      href={`https://trade.thepeopleprop.live/?accountId=${account.terminal_account_id || account.id}`}
+                      href={terminalLink(account.terminal_account_id)}
                       target="_blank"
+                      rel="noopener"
                     >
                       <span className={cn(btn.light, btn.sm, "w-full")}>
                         Open Terminal
                       </span>
-                    </Link>
+                    </a>
                     <Link
                       className="w-full min-[420px]:w-auto"
                       href={`/dashboard/account/${account.id}`}

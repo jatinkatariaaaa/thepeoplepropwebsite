@@ -99,11 +99,12 @@ async function refreshSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // If the user is signed in and on the login/signup pages, redirect to dashboard
+  // If the user is signed in and on the login/signup pages, send them on: to the ?redirect= path when it
+  // is one of ours (for example /go/terminal from the terminal's "Continue with Google"), else the dashboard
   if (user && (request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/signup')) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/dashboard';
-    return NextResponse.redirect(url);
+    const wanted = request.nextUrl.searchParams.get('redirect') ?? '';
+    const target = /^\/(?![\/\\])/.test(wanted) ? new URL(wanted, request.nextUrl.origin) : new URL('/dashboard', request.nextUrl.origin);
+    return NextResponse.redirect(target.origin === request.nextUrl.origin ? target : new URL('/dashboard', request.nextUrl.origin));
   }
 
   return supabaseResponse;
@@ -112,8 +113,8 @@ async function refreshSession(request: NextRequest) {
 export const config = {
   // Only the routes where the proxy does something:
   // - the signed-in areas (sent to /login when signed out);
-  // - /login and /signup (signed-in visitors go to the dashboard);
-  // - the auth flows;
+  // - /login and /signup (signed-in visitors go to the dashboard, or to their ?redirect= path);
+  // - the auth flows and /go/terminal;
   // - the profile step (its Server Function posts to /complete-profile);
   // - the API routes that act for a signed-in user, whose session cookie it keeps fresh.
   // Every other route never reads the session: the public pages (all static), the referral links, public
@@ -127,6 +128,8 @@ export const config = {
     '/signup',
     '/complete-profile',
     '/auth/:path*',
+    // the hand-over to the terminal: the session is refreshed before the terminal reads it
+    '/go/:path*',
     '/api/((?!programs$|status$|certificate/|nowpayments-ipn$|terminal-webhook$|cron/).*)',
   ],
 };

@@ -1,9 +1,12 @@
-import Link from "@/components/IntentLink";
-import { ChevronRight, Share2, Key, Lock } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Chip, LogoTile, Notice, btn } from "../glass";
+"use client";
 
-type HeaderAccount = {
+import { useState } from "react";
+import Link from "@/components/IntentLink";
+import { ChevronRight, Lock } from "lucide-react";
+import { Chip, LogoTile, Notice } from "../glass";
+import { AccountButtons, CredentialsPanel, type AccessAccount } from "./AccountAccess";
+
+type HeaderAccount = AccessAccount & {
   id?: string;
   created_at?: string | null;
   status?: string;
@@ -17,6 +20,7 @@ interface Props {
 }
 
 export function AccountHeader({ account }: Props) {
+  const [showCredentials, setShowCredentials] = useState(false);
   const creationDate = account?.created_at
     ? new Date(account.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Unknown Date';
@@ -79,17 +83,10 @@ export function AccountHeader({ account }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button className={cn(btn.light, btn.sm)}>
-            <Share2 className="w-4 h-4" />
-            Share
-          </button>
-          <button className={cn(btn.light, btn.sm)}>
-            <Key className="w-4 h-4" />
-            Credentials
-          </button>
-        </div>
+        <AccountButtons account={account} open={showCredentials} onToggle={() => setShowCredentials((v) => !v)} />
       </div>
+
+      {showCredentials && <CredentialsPanel account={account} onClose={() => setShowCredentials(false)} />}
     </div>
   );
 }

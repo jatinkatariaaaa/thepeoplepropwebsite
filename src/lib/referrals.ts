@@ -147,7 +147,10 @@ export async function claimReferralReward(userId: string): Promise<ClaimResult> 
       reason: "held",
       verified: result.verified,
       target: result.target,
-      message: "Thanks! Our team is checking your sign-ups. Your free account is created as soon as the claim is approved, usually within 24 hours.",
+      message:
+        result.verified !== undefined && result.target !== undefined && result.verified < result.target
+          ? `Your claim is with our team. ${result.verified} of ${result.target} sign-ups count right now.`
+          : "Thanks! Our team is checking your claim. Your free account is created as soon as it is approved.",
     };
   }
   if (!result.ok && result.reason === "rejected") {
@@ -194,6 +197,32 @@ export async function reviewReferralClaim(userId: string, adminId: string, decis
     return { ok: true, message: "Claim declined." };
   }
   return { ok: true, message: "The trader can claim again." };
+}
+
+/**
+ * A reward that was granted without its trading account (approved in the database, or the platform
+ * was unreachable at claim time) gets the account here. The dashboard calls it on every visit, so a
+ * granted reward never needs an admin to finish it. Returns true when an account was created.
+ */
+export async function settlePendingReward(userId: string): Promise<boolean> {
+  const { data: purchase, error } = await supabaseAdmin
+    .from("purchases")
+    .select("id, user_id, email, program_key, account_size")
+    .eq("user_id", userId)
+    .eq("payment_method", "referral_reward")
+    .eq("payment_status", "paid")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !purchase) return false;
+  const { count } = await supabaseAdmin.from("trading_accounts").select("id", { count: "exact", head: true }).eq("purchase_id", purchase.id);
+  if (count) return false;
+  try {
+    return (await provisionTradingAccountForPurchase(purchase)).created;
+  } catch (err) {
+    console.error("Pending referral reward could not be provisioned:", err);
+    return false;
+  }
 }
 
 /** The reward purchase exists: make sure its trading account does too. */

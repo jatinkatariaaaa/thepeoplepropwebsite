@@ -36,6 +36,14 @@ function programBlock(key: ProgramKey): string {
     .join("\n");
 }
 
+const TERMINAL_HOST = "trade.thepeopleprop.live";
+
+const LOGIN_NOTE = `TPP Terminal is at ${TERMINAL_HOST}. It uses the website login: the same email and password, or Continue with Google for anyone who signed up with Google. There is no separate MT5 (MetaTrader) login, password or server. In the dashboard each account card has an Open Terminal button, and the account page has a Credentials button that shows the terminal address, the login and the account ID. On a phone, open the terminal in the browser and use Add to Home screen to keep it like an app.`;
+
+const CONTEST_NOTE = "Every trader has a referral link on the Contest page of the dashboard. When 20 different people sign up through it, the trader claims a free $10,000 3-Step challenge there, one per person. A sign-up counts when it comes from its own device and internet connection: sign-ups from the referrer's own device or network, from a device or network an earlier sign-up used, or with an unconfirmed email do not count. Once enough sign-ups count, Claim creates the account straight away and it appears with the trader's other accounts.";
+
+const CONTACT_NOTE = "The fastest way to reach a person is a support ticket from the dashboard (Support): the reply appears in the dashboard with a notification. Email: support@thepeopleprop.com. There is no public Discord server link at the moment. Open roles are listed at thepeopleprop.live/careers.";
+
 export const KNOWLEDGE_BASE: string = [
   "# The People Prop (TPP): reference for the support assistant",
   "The People Prop is a proprietary trading firm. Traders trade simulated accounts that follow live prices; payouts are real money paid by the firm. Website: thepeopleprop.live. Support email: support@thepeopleprop.com. Traders can open a support ticket in the dashboard under Support.",
@@ -50,6 +58,12 @@ export const KNOWLEDGE_BASE: string = [
   `Leverage: ${CONDITIONS.leverage} on every instrument. Commission: ${CONDITIONS.commission}. No swaps. The trading day rolls over at ${CONDITIONS.dayRollover}.`,
   ...CONDITIONS.instruments.map((i) => `${i.group} (${i.count}): ${i.examples}. Typical spread ${i.spread}. Hours: ${i.hours}.`),
   "MetaTrader, cTrader, EAs, bots, API access and trade copiers are not available. TPP Terminal is manual trading only.",
+  "# Logging in to the terminal",
+  LOGIN_NOTE,
+  "# Referral contest",
+  CONTEST_NOTE,
+  "# Contact",
+  CONTACT_NOTE,
   "# Not permitted",
   ...prohibitedPractices.map((p) => `- ${p}`),
   "# Policies",
@@ -92,8 +106,82 @@ const PROGRAM_HINT: [RegExp, ProgramKey][] = [
   [/\baccess\b|pay later|\$5\b/i, "access"],
 ];
 
+/** The rules of one account type in a few sentences. */
+function rulesSummary(key: ProgramKey): string {
+  const d = programDetails[key];
+  const p = programs.find((x) => x.key === key)!;
+  const phases = d.phases.length
+    ? d.phases.map((ph) => `${ph.label}: ${ph.targetPct}% profit target, ${ph.dailyLossPct}% daily loss limit, ${ph.maxLossPct}% overall loss limit, at least ${ph.minTradingDays} trading days`).join(". ")
+    : "There is no evaluation: the account is funded from the first trade";
+  return `${d.name} rules. ${phases}. There is no time limit. Funded account: ${d.funded.dailyLossPct}% daily and ${d.funded.maxLossPct}% overall loss limits, no profit target, ${p.profitSplit}% profit split, and no single day may make up more than ${d.funded.consistencyPct}% of a payout. Leverage ${CONDITIONS.leverage}, commission ${CONDITIONS.commission}, and the trading day rolls over at ${CONDITIONS.dayRollover}. The full rulebook is at thepeopleprop.live/rules.`;
+}
+
+const INSTRUMENTS = CONDITIONS.instruments.map((i) => `${i.group} (${i.examples})`).join(", ");
+
+/** Questions the FAQ does not answer well, matched by topic before the FAQ search. */
+const TOPICS: { re: RegExp; answer: (program: ProgramKey | null) => string }[] = [
+  {
+    re: /hiring|\bjobs?\b|career|vacanc|work (with|for) (you|tpp)|\bintern/i,
+    answer: () => "Open roles are listed at thepeopleprop.live/careers, with a Get in touch button to apply.",
+  },
+  {
+    re: /\brules?\b|hidden/i,
+    answer: (program) =>
+      program
+        ? rulesSummary(program)
+        : `Each account type has its own rules: ${PROGRAM_ORDER.map((k) => {
+            const d = programDetails[k];
+            return d.phases.length
+              ? `${d.name}: ${d.phases.map((ph) => `${ph.targetPct}%`).join(" + ")} target, ${d.phases[0].dailyLossPct}% daily and ${d.phases[0].maxLossPct}% overall loss`
+              : `${d.name}: funded at once, ${d.funded.dailyLossPct}% daily and ${d.funded.maxLossPct}% overall loss`;
+          }).join("; ")}. Tell me which one you have (for example "3-step rules") for the full list, or see thepeopleprop.live/rules.`,
+  },
+  {
+    re: /profit split|\bsplit\b|how much (profit|do i get|will i get)/i,
+    answer: (program) => {
+      const split = (k: ProgramKey) => programs.find((x) => x.key === k)!;
+      return program
+        ? `${programDetails[program].name}: ${split(program).profitSplit}% profit split, ${split(program).profitSplitMax}% with the profit split add-on.`
+        : `Profit split: ${PROGRAM_ORDER.map((k) => `${programDetails[k].name} ${split(k).profitSplit}% (${split(k).profitSplitMax}% with the add-on)`).join("; ")}.`;
+    },
+  },
+  {
+    re: /discord|telegram|whats ?app|live chat|human|\bagent\b|real person|talk to (someone|support)|contact|support (is )?not/i,
+    answer: () => `${CONTACT_NOTE.split(". There is no public")[0]}. There is no public Discord link at the moment.`,
+  },
+  {
+    re: /contest|free\s*(\$?10\s?k|\$?10,?000|funded|account|challenge)|referr?al|\b20\s*(friends|sign|referr|people)|\bclaim|reward|under review/i,
+    answer: () => `${CONTEST_NOTE} If the Contest page shows your claim as under review, the team approves it and you get a notification. For a claim that looks stuck, open a support ticket.`,
+  },
+  {
+    re: /\b(nas|us|ustec|spx|ger|de|uk|jp|hk)\s?\d{2,3}\b|nasdaq|\bdow\b|s&p|indices|\bindex\b|\boil\b|silver|\bxag|symbols?\b|instruments?|what can i trade|which (assets|markets|pairs)|\bpairs\b/i,
+    answer: () => `You can trade ${INSTRUMENTS}. Indices such as NAS100/US100, oil and silver are not available at the moment.`,
+  },
+  {
+    re: /\bmt\s?[45]\b|meta\s?trader|meta\s?[45]\b|\bctrader\b|credential|cretend|crendential|login\s*id|password|\bserver\b|(which|what) platform|trade on\b/i,
+    answer: () => `All accounts trade on ${CONDITIONS.platform}, not MetaTrader. ${LOGIN_NOTE}`,
+  },
+  {
+    re: /terminal|(can'?t|cannot|unable to|not able to) (see|find|open)|where is my account|glitch/i,
+    answer: () => `In your dashboard, tap Open Terminal on the account card: it opens ${TERMINAL_HOST} already signed in. If it shows a sign-in page, use your website email and password, or Continue with Google if you signed up with Google. Still stuck? Open a support ticket with your account number and a person will check it.`,
+  },
+];
+
+const GREETING = /^\s*(hi+|hello|hllo|hey|hii+|namaste|good (morning|evening|afternoon)|ok(ay)?|thanks?|thank you)\b[\s!.?]*$/i;
+
 export function localAnswer(question: string, program?: string | null): { text: string; matched: boolean } {
   const hinted = PROGRAM_HINT.find(([re]) => re.test(question))?.[1] ?? (program && program in programDetails ? (program as ProgramKey) : null);
+  if (GREETING.test(question)) {
+    return { text: "Hi! Ask me about an account type and its rules, logging in to the terminal, the referral contest, payouts or the free reset.", matched: true };
+  }
+  const topics = TOPICS.filter((t) => t.re.test(question)).slice(0, 2);
+  // "10k 3step account": nothing but a program and a size, so the rules of that program
+  const rest = words(question.replace(/\b(\d|one|two|three)[\s-]?step\b|\$?\d[\d,.]*\s?k?\b/gi, " "));
+  if (!topics.length && hinted && rest.every((w) => ["account", "challenge", "program", "plan", "tell", "info", "details", "explain", "instant", "access"].includes(w))) {
+    return { text: rulesSummary(hinted), matched: true };
+  }
+  if (topics.length) return { text: topics.map((t) => t.answer(hinted)).join("\n\n"), matched: true };
+
   const q = words(question);
   if (!q.length) return { text: "Ask me about an account type, the loss limits, payouts, the monthly stipend or the free reset.", matched: false };
 

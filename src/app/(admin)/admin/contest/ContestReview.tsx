@@ -122,7 +122,7 @@ export function ContestReview() {
     try {
       await api("/api/admin/contest", { method: "PATCH", body: JSON.stringify({ reviewMode: mode }) });
       setReviewMode(mode);
-      toast.success(mode === "always" ? "Every claim now waits for review" : "Clean claims are approved instantly");
+      toast.success(mode === "always" ? "Every claim now waits for review" : `Claims with ${target} sign-ups that count are approved instantly`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save");
     }
@@ -136,8 +136,8 @@ export function ContestReview() {
         lede={`A sign-up counts when it comes from its own device and internet connection: not the referrer's, and not one an earlier sign-up used. ${target} sign-ups that count earn the free account.`}
       >
         <div className={segment.wrap} role="group" aria-label="Claims">
-          <button type="button" className={segment.item(reviewMode === "auto")} onClick={() => void setMode("auto")} title="Claims where every sign-up passed are approved instantly; the rest wait for you">
-            Auto-approve clean claims
+          <button type="button" className={segment.item(reviewMode === "auto")} onClick={() => void setMode("auto")} title={`A claim with ${target} sign-ups that pass the checks gets its account instantly; sign-ups that fail never count`}>
+            Auto-approve
           </button>
           <button type="button" className={segment.item(reviewMode === "always")} onClick={() => void setMode("always")} title="Every claim waits for an admin">
             Review every claim
@@ -354,7 +354,8 @@ function Review({ row, target, onClose, onChanged }: { row: BoardRow; target: nu
               ) : row.claim_status === "held" ? (
                 <div className="space-y-3">
                   <p className="text-[13.5px] text-[var(--g-ink)]">
-                    Claimed {when(row.claim_requested_at)} with {row.counted} sign-ups that count; it waits for you because {failing || "some"} failed the checks
+                    Claimed {when(row.claim_requested_at)} with {row.counted} sign-ups that count; it waits for your review
+                    {failing ? ` (${failing} failed the checks)` : ""}
                     {"."}
                   </p>
                   <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the trader if you decline (optional)" className={cn(field(), "h-10! text-[13.5px]")} />

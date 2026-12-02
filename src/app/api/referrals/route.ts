@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { cookies, headers } from "next/headers";
-import { getReferralSummary, getSessionUser } from "@/lib/referrals";
+import { getReferralSummary, getSessionUser, settlePendingReward } from "@/lib/referrals";
 import { DEVICE_COOKIE, readSignal, recordAccountSignal } from "@/lib/network-signal";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +16,12 @@ export async function GET() {
   after(() => recordAccountSignal(user.id, signal));
 
   try {
-    const summary = await getReferralSummary(user.id);
+    let summary = await getReferralSummary(user.id);
     if (!summary) return NextResponse.json({ error: "No referral account" }, { status: 404 });
+    // a granted reward whose trading account is missing gets it now, then shows it
+    if (summary.reward.claimed && !summary.reward.accountId && (await settlePendingReward(user.id))) {
+      summary = (await getReferralSummary(user.id)) ?? summary;
+    }
     return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Referral summary failed:", error);

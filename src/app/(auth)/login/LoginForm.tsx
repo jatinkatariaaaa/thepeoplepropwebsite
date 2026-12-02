@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -15,6 +15,16 @@ type Mode = "signin" | "signup" | "forgot";
 /** Only same-site paths: "?redirect=https://elsewhere" or "//elsewhere" falls back to the dashboard. */
 function safeRedirect(wanted: string | null): string {
   return wanted && wanted.startsWith("/") && !wanted.startsWith("//") && !wanted.startsWith("/\\") ? wanted : "/dashboard";
+}
+
+/** Where to go after signing in: the ?redirect= path when it is one of ours, else the dashboard. */
+function redirectTarget(): string {
+  return safeRedirect(new URLSearchParams(window.location.search).get("redirect"));
+}
+
+/** /go/* routes hand over to another site (the terminal), so they need a full page load, not a client-side push. */
+function leavesTheApp(path: string) {
+  return path.startsWith("/go/");
 }
 
 function GoogleIcon() {
@@ -44,15 +54,18 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
   const isEmailValid = email.length === 0 || /^\S+@\S+\.\S+$/.test(email);
   const isPwValid = pw.length === 0 || pw.length >= 8;
 
+  const goNext = useCallback(() => {
+    const target = redirectTarget();
+    if (leavesTheApp(target)) window.location.assign(target);
+    else router.push(target);
+  }, [router]);
+
   // Auto-redirect if already logged in (same-site paths only, never an outside URL)
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        const urlParams = new URLSearchParams(window.location.search);
-        router.push(safeRedirect(urlParams.get("redirect")));
-      }
+      if (session) goNext();
     });
-  }, [router]);
+  }, [goNext]);
 
   function selectMode(next: Mode) {
     setError(null);
@@ -77,8 +90,7 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pw });
       if (signInError) throw signInError;
-      const params = new URLSearchParams(window.location.search);
-      router.push(safeRedirect(params.get("redirect")));
+      goNext();
     } catch (err) {
       setError(err instanceof Error ? err.message : "An authentication error occurred.");
     } finally {
@@ -96,7 +108,8 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
     }
     setLoading(true);
     try {
-      const callback = new URL("/auth/callback?next=/dashboard", window.location.origin);
+      const callback = new URL("/auth/callback", window.location.origin);
+      callback.searchParams.set("next", redirectTarget());
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: callback.href },
