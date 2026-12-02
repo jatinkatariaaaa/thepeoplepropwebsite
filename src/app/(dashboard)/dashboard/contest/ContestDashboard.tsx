@@ -97,7 +97,7 @@ export function ContestDashboard() {
                   </p>
                   <h2 className="mt-2 text-[24px] font-semibold tracking-[-0.03em]">We&apos;re checking your sign-ups.</h2>
                   <p className="mt-2 text-[14px] leading-relaxed text-white/60">
-                    Some sign-ups failed our checks, so a person on our team looks at the claim. Your free {label} is created as soon as it&apos;s approved, usually within 24 hours.
+                    A person on our team looks at this claim. Your free {label} is created as soon as it&apos;s approved, and you&apos;ll get a notification.
                   </p>
                 </>
               ) : declined ? (

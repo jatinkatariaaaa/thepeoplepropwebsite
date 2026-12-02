@@ -31,7 +31,7 @@ export function HelpPage() {
     { title: "Frequently asked", body: "Payouts, platforms and the questions traders ask us most.", to: href("faqs"), icon: CircleHelp, cta: "Browse the FAQ" },
     { title: "Your dashboard", body: "Sign in to see your accounts, payouts and certificates.", to: APP.login, icon: LayoutDashboard, cta: "Log in" },
     { title: "Guides & market notes", body: "Strategy write-ups and how-tos from the team.", to: href("blog"), icon: Newspaper, cta: "Read the blog" },
-    { title: "Talk to us", body: "Email, Telegram or Discord, whichever suits you.", to: href("contact"), icon: MessagesSquare, cta: "Contact support" },
+    { title: "Talk to us", body: "A support ticket from your dashboard, email or Telegram, whichever suits you.", to: href("contact"), icon: MessagesSquare, cta: "Contact support" },
   ];
 
   return (

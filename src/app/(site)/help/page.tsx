@@ -4,7 +4,7 @@ import { HelpPage } from "@/components/v2/glass/pages/help-page";
 
 export const metadata: Metadata = {
   title: "Help centre",
-  description: "Search every answer The People Prop publishes, from the FAQ to the full rulebook, or reach the support team by email, Telegram or Discord.",
+  description: "Search every answer The People Prop publishes, from the FAQ to the full rulebook, or reach the support team with a ticket, by email or Telegram.",
 };
 
 export default function Page() {

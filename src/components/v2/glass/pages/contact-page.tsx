@@ -82,7 +82,7 @@ export function ContactPage() {
         icon={MessageCircle}
         lead="Talk to a real"
         fade="TPP trader."
-        lede="The fastest way to reach us is Telegram or Discord — average reply under five minutes. For everything else, the form below routes directly to our team."
+        lede="Traders reach us fastest with a support ticket from the dashboard: the reply lands right there. For everything else, the form below routes directly to our team."
       />
       <Section shell={false} className="pt-10 pb-40 sm:pb-48">
         <Container>
@@ -96,7 +96,7 @@ export function ContactPage() {
                   </p>
                   <p className="g-num g-shade-dark relative mt-3 text-[56px] leading-none font-semibold tracking-[-0.05em]">&lt; 5 min</p>
                   <p className="relative mt-4 text-[14.5px] leading-relaxed text-white/70">
-                    Live support 24/7 on Telegram &amp; Discord. Email tickets answered within four hours, seven days a week.
+                    Support tickets from your dashboard go straight to the team, and the reply shows up in your dashboard. Email is answered within four hours, seven days a week.
                   </p>
                 </div>
                 <SupportChannels />
