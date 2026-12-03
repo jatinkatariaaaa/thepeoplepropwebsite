@@ -20,7 +20,7 @@ function left(until: string | null) {
 
 /**
  * Time-limited actions on an account:
- *   - a free reset after an early breach (or the Free Retry add-on)
+ *   - a reset available to claim after an eligible breach
  *   - the fee payment that turns a passed Access evaluation into a funded account
  */
 export function AccountOffers({ account }: { account: OfferAccount }) {
@@ -76,14 +76,14 @@ export function AccountOffers({ account }: { account: OfferAccount }) {
             <RotateCcw className="h-5 w-5" strokeWidth={2.2} />
           </span>
           <div className="relative min-w-0 flex-1">
-            <p className="text-[17px] font-semibold tracking-[-0.02em]">{reset.kind === "free_24h" ? "This account qualifies for a free reset" : "Your Free Retry is ready"}</p>
+            <p className="text-[17px] font-semibold tracking-[-0.02em]">Your reset is ready</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-white/60">
-              {reset.kind === "free_24h" ? "It failed within 24 hours of its first trade." : "You bought the Free Retry add-on with this account."} Claim a fresh account at the same phase, size and rules, at no cost. <b className="text-[var(--g-lime-soft)]">{left(reset.eligible_until)}</b>
+              Claim a fresh account at the same phase, size and rules, at no additional cost. <b className="text-[var(--g-lime-soft)]">{left(reset.eligible_until)}</b>
             </p>
             {error ? <p className="mt-2 text-[13px] font-medium text-red-300">{error}</p> : null}
           </div>
           <button type="button" disabled={busy} onClick={() => void post("/api/accounts/reset", { resetId: reset.id }, (d) => router.push(d.account?.id ? `/dashboard/account/${d.account.id}` : "/dashboard"))} className={cn(btn.lime, "relative shrink-0")}>
-            {busy ? "Creating account…" : "Claim free reset"}
+            {busy ? "Creating account…" : "Claim reset"}
           </button>
         </div>
       )}

@@ -214,6 +214,11 @@ export const formatSizeLong = (n: AccountSize) =>
 /* ─── Add-ons ──────────────────────────────────────────────────── */
 
 export type AddOnKey = "split-100" | "no-min-days" | "free-retry";
+export type PurchasedAddOnKey = AddOnKey | "free-retry-included";
+
+export function isResetIncluded(size: number): boolean {
+  return size !== 5_000;
+}
 
 export interface AddOn {
   key: AddOnKey;
@@ -242,10 +247,10 @@ export const addOns: AddOn[] = [
   },
   {
     key: "free-retry",
-    label: "Free Retry",
-    description: "One free reset of the same account if you breach during the evaluation, at any time.",
+    label: "Account reset",
+    description: "One restart at the same size and phase after an eligible breach.",
     feePct: 20,
-    appliesTo: ["1-step", "2-step", "3-step"],
+    appliesTo: ["1-step", "2-step", "3-step", "instant", "access"],
   },
 ];
 
@@ -266,22 +271,6 @@ export const platforms: Platform[] = [
 ];
 
 /* ─── Helpers ──────────────────────────────────────────────────── */
-
-export function feeFor(
-  program: Program,
-  size: AccountSize,
-  selectedAddOns: AddOnKey[],
-): { base: number | null; total: number | null; addOnFees: { key: AddOnKey; amount: number }[] } {
-  const base = program.fees[size];
-  if (base == null) return { base: null, total: null, addOnFees: [] };
-
-  const addOnFees = addOns
-    .filter((a) => selectedAddOns.includes(a.key) && a.appliesTo.includes(program.key))
-    .map((a) => ({ key: a.key, amount: Math.round((base * a.feePct) / 100) }));
-
-  const total = base + addOnFees.reduce((s, a) => s + a.amount, 0);
-  return { base, total, addOnFees };
-}
 
 export function programOffersSize(program: Program, size: AccountSize): boolean {
   return program.fees[size] != null;

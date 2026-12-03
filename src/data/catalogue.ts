@@ -36,6 +36,9 @@ export const PERKS = {
   inactivityDays: 30,
 } as const;
 
+export const RESET_PURCHASE_RULE = "New purchases of $10K and above include one reset at no extra charge. For $5K accounts, the reset is a paid add-on at checkout.";
+export const RESET_PHASE_RULE = "Use the reset after a breach during evaluation or on an Instant Funded account.";
+
 export interface Perk {
   key: "stipend" | "on-demand" | "free-reset";
   title: string;
@@ -76,14 +79,12 @@ export const perks: Perk[] = [
   },
   {
     key: "free-reset",
-    title: "24-hour free reset",
-    figure: "$0",
-    figureNote: "to restart a $50K+ account that fails on day one",
-    summary:
-      "If an account of $50,000 or more breaches a loss limit within 24 hours of its first trade, you can reset it once for free and start again with a fresh balance.",
+    title: "One account reset",
+    figure: "1",
+    figureNote: "reset per eligible purchase",
+    summary: RESET_PURCHASE_RULE,
     points: [
-      "Available on every program, on accounts of $50K and above.",
-      "One free reset per purchased account. A reset account does not earn a second one.",
+      RESET_PHASE_RULE,
       `Claim it from your dashboard within ${PERKS.freeReset.claimHours} hours of the breach.`,
       "The reset account starts at the same phase with the same rules and a full balance.",
     ],
@@ -274,7 +275,8 @@ const sharedTerms = (o: {
     title: "5. Stipend, reset and fees",
     clauses: [
       `Stipend: each 30-day cycle in which your account is open, unbreached and has at least ${PERKS.stipend.minTradingDays} trading days adds ${PERKS.stipend.ratePct}% of the account size to your rewards balance. The rewards balance is paid together with your payouts and has no cash value on its own.`,
-      `Free reset: an account of $${PERKS.freeReset.minSize.toLocaleString("en-US")} or more that breaches within ${PERKS.freeReset.windowHours} hours of its first trade may be reset once at no cost, if you claim the reset within ${PERKS.freeReset.claimHours} hours of the breach.`,
+      RESET_PURCHASE_RULE,
+      `${RESET_PHASE_RULE} Claim it from your dashboard within ${PERKS.freeReset.claimHours} hours of the breach.`,
       o.feeClause,
       "Fees are otherwise non-refundable once the account has placed its first trade. An account that has not been traded can be refunded within 14 days of purchase.",
     ],
@@ -772,7 +774,7 @@ export const generalFaqs: QA[] = [
   },
   {
     q: "How does the free reset work?",
-    a: `If an account of $${PERKS.freeReset.minSize.toLocaleString("en-US")} or more breaches within ${PERKS.freeReset.windowHours} hours of its first trade, a reset button appears on that account in your dashboard. Claim it within ${PERKS.freeReset.claimHours} hours and a fresh account with the same size, phase and rules is created at no cost. Each purchased account gets one free reset.`,
+    a: `${RESET_PURCHASE_RULE} ${RESET_PHASE_RULE} Claim it from your dashboard within ${PERKS.freeReset.claimHours} hours to receive a fresh account with the same size, phase and rules.`,
     category: "Perks",
   },
   {
@@ -908,10 +910,11 @@ export const policies: PolicyDoc[] = [
         ],
       },
       {
-        heading: "4. Free resets",
+        heading: "4. Account resets",
         body: [
-          `An account of $${PERKS.freeReset.minSize.toLocaleString("en-US")} or more that breaches within ${PERKS.freeReset.windowHours} hours of its first trade can be reset once at no cost, if claimed within ${PERKS.freeReset.claimHours} hours.`,
-          "A free reset is a new account, not a refund, and has no cash value.",
+          RESET_PURCHASE_RULE,
+          `${RESET_PHASE_RULE} Claim it within ${PERKS.freeReset.claimHours} hours of the breach.`,
+          "A reset issues a new account with no cash value.",
         ],
       },
       {

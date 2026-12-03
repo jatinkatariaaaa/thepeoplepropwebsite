@@ -24,7 +24,7 @@ type Reset = {
 };
 type Activation = { id: string; login: string; starting_balance: number; program_key: string | null; activation_fee: number; activation_due_at: string | null; passed_at: string | null; profile: Profile };
 
-const KIND: Record<string, string> = { free_24h: "24-hour rule", paid: "Free Retry add-on", admin: "Granted by admin" };
+const KIND: Record<string, string> = { free_24h: "24-hour rule", paid: "Purchase reset", admin: "Granted by admin" };
 const TONE: Record<string, Tone> = { eligible: "amber", claimed: "lime", expired: "neutral", void: "red" };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US")}`;
@@ -72,7 +72,7 @@ export default function AdminResetsPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageTitle lead="Resets" fade="and activations" lede="Reset offers are created automatically when a $50K+ account fails within 24 hours, or when the trader bought Free Retry. You can also grant one by hand." />
+      <PageTitle lead="Resets" fade="and activations" lede="Review resets offered after an eligible breach and passed Access accounts waiting for activation." />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Offers waiting to be claimed" value={String(open)} icon={RotateCcw} highlight />

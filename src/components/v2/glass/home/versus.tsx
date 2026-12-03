@@ -14,7 +14,7 @@ const ROWS = [
   { icon: Target, cat: "Execution", them: "Marked-up spreads", us: "Raw 0.0 pip spreads" },
   { icon: CalendarOff, cat: "Freedom", them: "30-day deadline", us: "No time limit" },
   { icon: BadgeDollarSign, cat: "Payouts", them: "Fixed payout windows", us: "Payout on demand" },
-  { icon: TrendingUp, cat: "Growth", them: "Paid resets", us: "Free retry + auto scaling" },
+  { icon: TrendingUp, cat: "Growth", them: "Paid resets", us: "Reset included on $10K+ · auto scaling" },
 ];
 
 /** One split-flap row: the typical firm on the front, TPP on the back. */

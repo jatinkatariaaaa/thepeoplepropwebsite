@@ -1,4 +1,4 @@
-import { addOns, type AddOnKey, type ProgramKey } from "@/data/programs";
+import { addOns, isResetIncluded, type AddOnKey, type ProgramKey, type PurchasedAddOnKey } from "@/data/programs";
 import type { CouponEligibility } from "@/lib/coupon-eligibility";
 
 /**
@@ -10,7 +10,7 @@ import type { CouponEligibility } from "@/lib/coupon-eligibility";
 export interface CouponInfo {
   code: string;
   discountPct: number;
-  /** A "free evaluation" coupon covers the whole order. */
+  /** A "free evaluation" coupon covers the order apart from the paid $5K reset. */
   freeEvaluation: boolean;
   /** Add-ons this coupon includes at no charge. */
   grantsAddons: string[];
@@ -18,10 +18,10 @@ export interface CouponInfo {
 }
 
 export interface QuoteLine {
-  key: string;
+  key: AddOnKey;
   label: string;
   amount: number;
-  /** included by a coupon */
+  /** Included with the account or granted by a coupon. */
   free?: boolean;
 }
 
@@ -30,8 +30,8 @@ export interface Quote {
   size: number;
   base: number;
   addOns: QuoteLine[];
-  /** add-on keys the order ends up with (selected + granted by the coupon) */
-  addOnKeys: AddOnKey[];
+  /** Entitlements stored on the purchase, including an automatically included reset. */
+  addOnKeys: PurchasedAddOnKey[];
   platformFee: number;
   discount: number;
   couponCode: string | null;
@@ -60,6 +60,8 @@ export function buildQuote(input: {
   const { programKey, size, base } = input;
   const coupon = input.coupon ?? null;
   const granted = new Set(coupon?.grantsAddons ?? []);
+  if (isResetIncluded(size)) granted.add("free-retry");
+  else granted.delete("free-retry");
   const wanted = new Set<string>([...input.addOnKeys, ...granted]);
 
   const lines: QuoteLine[] = addOns
@@ -71,16 +73,19 @@ export function buildQuote(input: {
 
   const platformFee = money((base * (input.platformExtraPct ?? 0)) / 100);
   const gross = base + lines.reduce((s, l) => s + l.amount, 0) + platformFee;
+  const paidResetFee = lines.find((line) => line.key === "free-retry")?.amount ?? 0;
 
   let discount = 0;
   if (coupon) {
-    discount = coupon.freeEvaluation || coupon.discountPct >= 100 ? gross : money((base * coupon.discountPct) / 100);
-    discount = Math.min(discount, gross);
+    const discountable = gross - paidResetFee;
+    discount = coupon.freeEvaluation || coupon.discountPct >= 100
+      ? discountable
+      : Math.min(discountable, money((base * coupon.discountPct) / 100));
   }
   const total = money(Math.max(0, gross - discount));
 
   const upfront = input.payAfterPass ? Math.max(0, Number(input.upfrontFee ?? 0)) : 0;
-  const dueToday = input.payAfterPass ? (total <= 0 ? 0 : money(Math.min(upfront, total))) : total;
+  const dueToday = input.payAfterPass ? money(Math.min(upfront + paidResetFee, total)) : total;
   const dueAfterPass = input.payAfterPass ? total : 0;
 
   return {
@@ -88,7 +93,9 @@ export function buildQuote(input: {
     size,
     base,
     addOns: lines,
-    addOnKeys: lines.map((l) => l.key as AddOnKey),
+    addOnKeys: lines.map((line) =>
+      line.key === "free-retry" && line.free ? "free-retry-included" : line.key,
+    ),
     platformFee,
     discount,
     couponCode: coupon?.code ?? null,
