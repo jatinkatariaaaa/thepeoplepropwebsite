@@ -343,7 +343,7 @@ export function ChallengesPage() {
           </Button>
         </div>
         <ul className="mt-8 flex flex-wrap gap-2">
-          {[`Fees from ${usd(cat.minFee)}`, `Up to ${cat.maxSplit}% split`, "No time limit", `Free reset on ${compactUsd(PERKS.freeReset.minSize)}+`].map((t) => (
+          {[`Fees from ${usd(cat.minFee)}`, `Up to ${cat.maxSplit}% split`, "No time limit", "Reset included on $10K+"].map((t) => (
             <li key={t} className="g-hair rounded-full bg-white/[0.06] px-3.5 py-1.5 text-[13px] text-white/75 backdrop-blur-md">
               {t}
             </li>

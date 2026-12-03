@@ -75,10 +75,10 @@ export const rules: Rule[] = [
     id: "refund-policy",
     title: "Fees and resets",
     icon: "refund",
-    summary: "Evaluation fees come back with your first payout. $50K+ accounts get a free reset if they fail on day one.",
+    summary: "Evaluation fees come back with your first payout. One reset is included with $10K+ purchases.",
     details: [
       "1-Step, 2-Step and 3-Step fees are added to your first payout.",
-      `An account of $${PERKS.freeReset.minSize.toLocaleString("en-US")} or more that breaches within ${PERKS.freeReset.windowHours} hours of its first trade can be reset once for free.`,
+      "A $5K account reset is available as a paid add-on at checkout.",
       "An account that has not traded can be refunded within 14 days.",
     ],
   },

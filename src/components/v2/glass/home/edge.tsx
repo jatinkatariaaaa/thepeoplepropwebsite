@@ -209,7 +209,7 @@ const CHAPTERS = [
   { key: "time", title: "No time limit", body: "Pass in a day or a year — your pace, your rules.", Visual: NoTimeLimit },
   { key: "news", title: "News trading allowed", body: "Trade high-impact releases on evaluation and funded accounts.", Visual: News },
   { key: "weekend", title: "Weekend & overnight holding", body: "Keep positions open through the weekend — no forced flat at Friday's close.", Visual: Weekend },
-  { key: "retry", title: "Free retry", body: "Missed by a hair? Take one free re-attempt if you breach during evaluation.", Visual: Retry },
+  { key: "retry", title: "Account reset", body: "One reset is included on $10K+ accounts. Add it at checkout for $5K accounts.", Visual: Retry },
   { key: "platforms", title: "Trade on the platform you trust", body: "Pick your terminal at checkout. EAs and bots are welcome.", Visual: Platforms },
 ];
 

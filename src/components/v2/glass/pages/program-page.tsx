@@ -381,7 +381,7 @@ export function ProgramPage({ programKey }: { programKey: ProgramKey }) {
           <Stagger className="mt-3 grid gap-3 lg:grid-cols-3" gap={0.08}>
             {perks.map((p) => {
               const Icon = PERK_ICON[p.key];
-              const unavailable = p.key === "free-reset" && size < PERKS.freeReset.minSize;
+              const paidReset = p.key === "free-reset" && size === 5_000;
               return (
                 <StaggerItem key={p.key}>
                   <article className="g-card-dark g-hair relative flex h-full flex-col overflow-hidden rounded-[28px] p-6 text-white sm:p-7">
@@ -390,7 +390,7 @@ export function ProgramPage({ programKey }: { programKey: ProgramKey }) {
                       <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[var(--g-lime)] text-[var(--g-ink)]">
                         <Icon className="h-5 w-5" strokeWidth={2} />
                       </span>
-                      {unavailable ? <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/60">From {compactUsd(PERKS.freeReset.minSize)} accounts</span> : null}
+                      {paidReset ? <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/60">Paid add-on on $5K</span> : null}
                     </div>
                     <p className="relative mt-6 flex items-baseline gap-2">
                       <span className="g-num g-shade-lime text-[44px] leading-none font-semibold tracking-[-0.04em]">{p.key === "stipend" ? usd(pctOf(size, PERKS.stipend.ratePct)) : p.figure}</span>

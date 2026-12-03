@@ -55,8 +55,8 @@ export function PerksStrip({ accounts }: { accounts: AccountLite[] }) {
       cta: "Payouts",
     },
     resets.length
-      ? { icon: RotateCcw, label: "Free reset ready", value: `${resets.length} to claim`, note: "An account failed early. Restart it at no cost before the offer lapses.", href: `/dashboard/account/${resets[0].source_account_id}`, cta: "Claim reset", hot: true }
-      : { icon: RotateCcw, label: "24-hour free reset", value: "$50K+", note: "If a $50K+ account fails within 24 hours of its first trade, reset it once for free", href: "/challenges#perks", cta: "How it works" },
+      ? { icon: RotateCcw, label: "Account reset ready", value: `${resets.length} to claim`, note: "Restart your eligible account before the claim window closes.", href: `/dashboard/account/${resets[0].source_account_id}`, cta: "Claim reset", hot: true }
+      : { icon: RotateCcw, label: "Account reset", value: "1 per purchase", note: "Included on $10K and up. Available as a paid add-on on $5K.", href: "/challenges#perks", cta: "How it works" },
   ];
 
   return (

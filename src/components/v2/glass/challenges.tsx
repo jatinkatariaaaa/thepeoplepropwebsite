@@ -19,7 +19,8 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { addOns, feeFor, type AccountSize, type AddOnKey } from "@/data/programs";
+import { addOns, type AccountSize, type AddOnKey } from "@/data/programs";
+import { buildQuote } from "@/lib/pricing";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { href } from "./routes";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,7 @@ import { AnimatedNumber, EASE, Parallax, Reveal } from "./motion";
 import { ACCESS_UPFRONT, compactUsd, entryPrice, sizesOf, targetRows, useCatalogue, usd, usePlatformOptions, usePrograms, useSelectedProgram } from "./data";
 
 const POPULAR_SIZE = 25_000; // flagged "Most popular", as on the previous landing page
-/** The launch offer; the dashboard checkout applies it (50% off + free retry). */
+/** The launch discount; the dashboard checkout checks eligibility. */
 const PROMO = "FIRSTTPP";
 
 function PromoStrip() {
@@ -37,7 +38,7 @@ function PromoStrip() {
     <div className="g-hair mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full bg-[linear-gradient(90deg,rgba(29,102,86,0.55),rgba(14,61,51,0.55))] py-2 pr-2 pl-5 text-[13px] text-white/80 backdrop-blur-md">
       <span className="font-semibold tracking-wide text-white uppercase">Limited time</span>
       <span className="h-3.5 w-px bg-white/20" />
-      <span>50% off + free retry</span>
+      <span>50% off eligible accounts</span>
       <button
         type="button"
         onClick={() => copy(PROMO)}
@@ -102,11 +103,19 @@ export function Challenges({ className }: { className?: string } = {}) {
 
   if (!program || size == null) return null;
 
-  const { base, total, addOnFees } = feeFor(program, size, active);
-  // same maths as the dashboard checkout: a percentage of the base fee
-  const surcharge = base != null && platform?.extra ? Math.round((base * platform.extra) / 100) : 0;
-  const grand = total != null ? total + surcharge : null;
+  const base = program.fees[size];
+  if (base == null) return null;
   const isAccess = program.key === "access";
+  const quote = buildQuote({
+    programKey: program.key,
+    size,
+    base,
+    addOnKeys: active,
+    platformExtraPct: platform?.extra,
+    payAfterPass: isAccess,
+    upfrontFee: ACCESS_UPFRONT,
+  });
+  const dueAfterPass = quote.dueAfterPass - quote.dueToday;
   const toggle = (k: AddOnKey) => setPicked((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
 
   const specs: { icon: LucideIcon; label: string; value: string }[] = [
@@ -121,7 +130,7 @@ export function Challenges({ className }: { className?: string } = {}) {
     { icon: Bot, label: "EAs, news & weekend holds", value: "Allowed" },
   ];
 
-  const priceNow = isAccess ? ACCESS_UPFRONT : (grand ?? 0);
+  const priceNow = quote.dueToday;
 
   return (
     <Section id="challenges" shell={false} className={cn("pt-40 pb-28 sm:pt-44 sm:pb-36", className)}>
@@ -281,18 +290,21 @@ export function Challenges({ className }: { className?: string } = {}) {
             </Reveal>
 
             <Reveal delay={0.15}>
-              <Step n="04" title="Add-ons" hint="Optional">
+              <Step n="04" title="Add-ons">
                 {available.length ? (
                   <ul className="flex flex-col gap-2">
                     {available.map((a) => {
-                      const on = active.includes(a.key);
-                      const cost = base != null ? Math.round((base * a.feePct) / 100) : null;
+                      const line = quote.addOns.find((item) => item.key === a.key);
+                      const included = line?.free === true;
+                      const on = Boolean(line);
+                      const cost = line?.amount ?? Math.round(base * a.feePct) / 100;
                       return (
                         <li key={a.key}>
                           <button
                             type="button"
                             role="switch"
                             aria-checked={on}
+                            disabled={included}
                             onClick={() => toggle(a.key)}
                             className={cn(
                               "flex w-full items-center gap-4 rounded-[18px] px-4 py-3.5 text-left transition-colors duration-300",
@@ -304,7 +316,7 @@ export function Challenges({ className }: { className?: string } = {}) {
                               <span className="mt-0.5 block text-[12.5px] leading-snug text-white/45">{a.description}</span>
                             </span>
                             <span className="g-num shrink-0 text-[13px] font-semibold text-white/70">
-                              {a.feePct === 0 ? "Free" : cost != null ? `+${usd(cost)}` : `+${a.feePct}%`}
+                              {included ? "Included" : `+${usd(cost)}`}
                             </span>
                             <Switch on={on} />
                           </button>
@@ -340,13 +352,13 @@ export function Challenges({ className }: { className?: string } = {}) {
                   <p className="mt-6 text-[12.5px] font-medium tracking-wide text-white/55 uppercase">{isAccess ? "Due today" : "One-time fee"}</p>
                   <AnimatedNumber
                     value={priceNow}
-                    format={(n) => usd(Math.round(n))}
+                    format={(n) => usd(Math.round(n * 100) / 100)}
                     className="g-num g-shade-dark mt-1 block text-[clamp(3.2rem,6vw,4.6rem)] leading-none font-semibold tracking-[-0.05em]"
                   />
                   <p className="mt-3 max-w-[22rem] text-[13.5px] leading-relaxed text-white/65">
-                    {isAccess && grand != null ? (
+                    {isAccess ? (
                       <>
-                        Then <span className="font-semibold text-white">{usd(grand)}</span>, due within 48 hours of passing.
+                        Then <span className="font-semibold text-white">{usd(dueAfterPass)}</span>, due within 48 hours of passing.
                       </>
                     ) : (
                       <>Refunded with your first qualifying payout.</>
@@ -356,22 +368,22 @@ export function Challenges({ className }: { className?: string } = {}) {
               </div>
 
               {/* receipt lines */}
-              {addOnFees.length > 0 || surcharge > 0 ? (
+              {quote.addOns.length > 0 || quote.platformFee > 0 ? (
                 <ul className="mx-4 mt-4 flex flex-col gap-1.5 border-b border-white/[0.07] pb-4 text-[13px]">
                   <li className="flex justify-between text-white/55">
                     <span>Base fee</span>
-                    <span className="g-num">{base != null ? usd(base) : "—"}</span>
+                    <span className="g-num">{usd(base)}</span>
                   </li>
-                  {addOnFees.map((f) => (
+                  {quote.addOns.map((f) => (
                     <li key={f.key} className="flex justify-between text-white/55">
-                      <span>{addOns.find((a) => a.key === f.key)?.label}</span>
-                      <span className="g-num">{f.amount ? `+${usd(f.amount)}` : "Free"}</span>
+                      <span>{f.label}</span>
+                      <span className="g-num">{f.free ? "Included" : `+${usd(f.amount)}`}</span>
                     </li>
                   ))}
-                  {surcharge > 0 ? (
+                  {quote.platformFee > 0 ? (
                     <li className="flex justify-between text-white/55">
                       <span>{platform?.label}</span>
-                      <span className="g-num">+{usd(surcharge)}</span>
+                      <span className="g-num">+{usd(quote.platformFee)}</span>
                     </li>
                   ) : null}
                 </ul>
@@ -432,7 +444,7 @@ export function Challenges({ className }: { className?: string } = {}) {
                 <p className="truncate text-[11.5px] text-white/55">
                   {program.shortLabel} · {compactUsd(size)} {isAccess ? "· due today" : ""}
                 </p>
-                <AnimatedNumber value={priceNow} format={(n) => usd(Math.round(n))} className="g-num text-[19px] font-semibold text-white" />
+                <AnimatedNumber value={priceNow} format={(n) => usd(Math.round(n * 100) / 100)} className="g-num text-[19px] font-semibold text-white" />
               </div>
               <Link href="/dashboard/new-challenge" className="g-btn g-btn-lime h-11 px-5 text-[14.5px]">
                 Get funded

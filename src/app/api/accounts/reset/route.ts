@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { getSessionUser } from "@/lib/api-auth";
 import { provisionReset } from "@/lib/account-provisioning";
 
-/** Claim a free reset (24-hour rule or the Free Retry add-on) for a breached account. */
+/** Claim an available reset for a breached account. */
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser(request);

@@ -127,9 +127,9 @@ export function Why() {
           <StaggerItem>
             <Card
               icon={RotateCcw}
-              title="Free retry"
-              body="Missed by a hair? Take one free re-attempt if you breach during evaluation."
-              note="Included on 1-Step · add-on for 2-Step & 3-Step"
+              title="Account reset"
+              body="Restart once after an eligible breach."
+              note="Included on $10K+ · paid add-on on $5K"
             />
           </StaggerItem>
           <StaggerItem>

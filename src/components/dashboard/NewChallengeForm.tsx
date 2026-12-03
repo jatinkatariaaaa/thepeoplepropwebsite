@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Coins, Gift, RotateCcw, ShieldCheck, Zap } from "lucide-react";
+import { Check, Coins, Gift, ShieldCheck, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { ALL_SIZES, addOns, programs, type AccountSize, type AddOnKey, type ProgramKey } from "@/data/programs";
@@ -156,7 +156,6 @@ export function NewChallengeForm() {
   const perksLine = [
     { icon: Coins, text: `${PERKS.stipend.ratePct}% monthly stipend: ${usd(Math.round((effectiveSize * PERKS.stipend.ratePct) / 100))} a month` },
     { icon: Zap, text: `First ${PERKS.onDemandPayouts} payouts on demand` },
-    ...(effectiveSize >= PERKS.freeReset.minSize ? [{ icon: RotateCcw, text: `Free reset if it fails in the first ${PERKS.freeReset.windowHours} hours` }] : []),
   ];
 
   return (
@@ -227,10 +226,10 @@ export function NewChallengeForm() {
 
         {availableAddOns.length > 0 && (
           <section>
-            <SectionTitle as="h3" title="Add-ons" sub="Optional. Each one changes a rule on this account for good." />
+            <SectionTitle as="h3" title="Add-ons" sub="See what's included and choose any paid extras." />
             <div className="grid gap-3">
               {availableAddOns.map((a) => {
-                const granted = coupon?.grantsAddons.includes(a.key) ?? false;
+                const granted = quote.addOns.some((line) => line.key === a.key && line.free);
                 const on = selected.includes(a.key) || granted;
                 const cost = granted ? 0 : Math.round(base * a.feePct) / 100;
                 return (
