@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { settleReferralInProxy } from "@/lib/referral-proxy";
 
 // The marketing pages render the same content for everyone. Session refresh can
 // wait until an authenticated screen or auth-aware API is requested. The matcher
@@ -12,7 +13,13 @@ const PUBLIC_SECTIONS = new Set([
 ]);
 
 export async function proxy(request: NextRequest) {
-  return clearHostOnlyAuthCookies(request, await refreshSession(request));
+  const { response, userId } = await refreshSession(request);
+  try {
+    await settleReferralInProxy(request, response, userId);
+  } catch (error) {
+    console.error("Referral cookie step failed:", error);
+  }
+  return clearHostOnlyAuthCookies(request, response);
 }
 
 /** Marks a browser whose host-only login cookies were already cleared. */
@@ -35,10 +42,10 @@ function clearHostOnlyAuthCookies(request: NextRequest, response: NextResponse) 
   return response;
 }
 
-async function refreshSession(request: NextRequest) {
+async function refreshSession(request: NextRequest): Promise<{ response: NextResponse; userId: string | null }> {
   const path = request.nextUrl.pathname;
   if (PUBLIC_SECTIONS.has(path.split("/")[1]) || path === "/api/programs") {
-    return NextResponse.next();
+    return { response: NextResponse.next(), userId: null };
   }
 
   let supabaseResponse = NextResponse.next({
@@ -53,7 +60,7 @@ async function refreshSession(request: NextRequest) {
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   ) {
-    return supabaseResponse;
+    return { response: supabaseResponse, userId: null };
   }
 
   const cookieDomain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN;
@@ -89,6 +96,7 @@ async function refreshSession(request: NextRequest) {
   // Routes that move money or grant access still confirm the session with Auth (getUser) themselves.
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims ?? null;
+  const userId = typeof user?.sub === 'string' ? user.sub : null;
 
   // If the user is not signed in and the current path is under /dashboard or /admin
   if (!user && (request.nextUrl.pathname.startsWith('/dashboard') || request.nextUrl.pathname.startsWith('/admin'))) {
@@ -96,7 +104,7 @@ async function refreshSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.searchParams.set('redirect', request.nextUrl.pathname);
-    return NextResponse.redirect(url);
+    return { response: NextResponse.redirect(url), userId };
   }
 
   // If the user is signed in and on the login/signup pages, send them on: to the ?redirect= path when it
@@ -104,10 +112,10 @@ async function refreshSession(request: NextRequest) {
   if (user && (request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/signup')) {
     const wanted = request.nextUrl.searchParams.get('redirect') ?? '';
     const target = /^\/(?![\/\\])/.test(wanted) ? new URL(wanted, request.nextUrl.origin) : new URL('/dashboard', request.nextUrl.origin);
-    return NextResponse.redirect(target.origin === request.nextUrl.origin ? target : new URL('/dashboard', request.nextUrl.origin));
+    return { response: NextResponse.redirect(target.origin === request.nextUrl.origin ? target : new URL('/dashboard', request.nextUrl.origin)), userId };
   }
 
-  return supabaseResponse;
+  return { response: supabaseResponse, userId };
 }
 
 export const config = {
