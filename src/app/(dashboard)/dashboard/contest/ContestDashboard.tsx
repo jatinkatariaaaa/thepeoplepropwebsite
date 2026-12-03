@@ -69,7 +69,7 @@ export function ContestDashboard() {
       <PageTitle
         lead="Contest"
         fade={`${reward.target} friends, one free account.`}
-        lede={`Share your link. When ${reward.target} different people sign up through it, claim a free ${label} challenge. One per person.`}
+        lede={`Share your link. When ${reward.target} different people sign up through it, your free ${label} challenge is created automatically. One per person.`}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
@@ -116,11 +116,11 @@ export function ContestDashboard() {
                   <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--g-lime-soft)]">
                     <Trophy className="h-4 w-4" /> Target reached
                   </p>
-                  <h2 className="mt-2 text-[24px] font-semibold tracking-[-0.03em]">Claim your free {label}.</h2>
-                  <p className="mt-2 text-[14px] leading-relaxed text-white/60">It&apos;s created straight away, no payment needed.</p>
+                  <h2 className="mt-2 text-[24px] font-semibold tracking-[-0.03em]">Your free {label} is unlocked.</h2>
+                  <p className="mt-2 text-[14px] leading-relaxed text-white/60">It&apos;s being created now. If it doesn&apos;t appear in a moment, press the button.</p>
                   <button type="button" onClick={onClaim} disabled={claiming} className={cn(btn.lime, "mt-5", claiming && "cursor-wait")}>
                     <Gift className="h-4 w-4" />
-                    {claiming ? "Creating your account…" : "Claim free account"}
+                    {claiming ? "Creating your account…" : "Create my free account"}
                   </button>
                 </>
               ) : (
@@ -130,7 +130,7 @@ export function ContestDashboard() {
                     {remaining} more {remaining === 1 ? "friend" : "friends"} to go.
                   </h2>
                   <p className="mt-2 text-[14px] leading-relaxed text-white/60">
-                    A friend counts when they sign up through your link on their own device and internet connection.
+                    A friend counts when they sign up through your link on their own device and internet connection. Your free account is created automatically the moment {reward.target} count.
                   </p>
                   <Meter value={Math.round((verified / reward.target) * 100)} className="mt-5 bg-white/10" />
                 </>

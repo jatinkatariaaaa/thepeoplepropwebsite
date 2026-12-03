@@ -22,6 +22,11 @@ function redirectTarget(): string {
   return safeRedirect(new URLSearchParams(window.location.search).get("redirect"));
 }
 
+/** Where Google sends the trader back to. Keep it exactly as listed in Supabase's redirect URLs. */
+const GOOGLE_CALLBACK = "/auth/callback?next=/dashboard";
+/** The page to open after a Google sign-in when it is not the dashboard (read by /auth/callback). */
+const NEXT_COOKIE = "tpp_next";
+
 /** /go/* routes hand over to another site (the terminal), so they need a full page load, not a client-side push. */
 function leavesTheApp(path: string) {
   return path.startsWith("/go/");
@@ -108,11 +113,18 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
     }
     setLoading(true);
     try {
-      const callback = new URL("/auth/callback", window.location.origin);
-      callback.searchParams.set("next", redirectTarget());
+      // The callback address must match Supabase's redirect allow-list character for character: an
+      // encoded "next=%2Fdashboard" does not, and Supabase then sends the trader to the bare site URL,
+      // skipping /auth/callback (no referral recorded, no sign-up signal). So the address never changes;
+      // any other destination (for example /go/terminal) rides in a short-lived cookie.
+      const target = redirectTarget();
+      document.cookie =
+        target === "/dashboard"
+          ? `${NEXT_COOKIE}=; path=/; max-age=0; samesite=lax`
+          : `${NEXT_COOKIE}=${encodeURIComponent(target)}; path=/; max-age=600; samesite=lax`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: callback.href },
+        options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK}` },
       });
       if (oauthError) throw oauthError;
     } catch (err) {

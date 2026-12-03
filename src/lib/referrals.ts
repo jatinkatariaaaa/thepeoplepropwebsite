@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { authCookieOptions } from "@/lib/auth-cookies";
 import { supabaseAdmin } from "@/lib/supabase";
-import { provisionTradingAccountForPurchase } from "@/lib/account-provisioning";
+import { provisionTradingAccountForPurchase, type PurchaseForProvisioning } from "@/lib/account-provisioning";
 import { LEGACY_REF_COOKIES, REF_COOKIE, isUuid, referralUrl, type ClaimResult, type ReferralSummary } from "@/lib/referral-link";
 import { DEVICE_COOKIE, DEVICE_COOKIE_OPTIONS, isDeviceId, newDeviceId } from "@/lib/network-signal";
 
@@ -50,11 +50,18 @@ export async function resolveReferralCode(code: string, kind: ReferralKind): Pro
 export async function referralRedirect(request: NextRequest, code: string, kind: ReferralKind) {
   const url = new URL("/login", request.nextUrl.origin);
   url.searchParams.set("mode", "signup");
+  const referrer = await resolveReferralCode(code, kind);
+  if (referrer) {
+    // the code rides along in the address too, so the referral survives "Open in Chrome" from an app's
+    // built-in browser (Google refuses to sign in there, and Chrome can't see its cookies); the proxy
+    // turns it back into the cookie on /login
+    url.searchParams.set("ref", code);
+    if (kind === "contest") url.searchParams.set("via", "contest");
+  }
   const response = NextResponse.redirect(url);
   // the browser gets its device id before it signs up, so sign-ups made in one browser can be told apart
   if (!isDeviceId(request.cookies.get(DEVICE_COOKIE)?.value)) response.cookies.set(DEVICE_COOKIE, newDeviceId(), DEVICE_COOKIE_OPTIONS);
 
-  const referrer = await resolveReferralCode(code, kind);
   if (!referrer) return response;
 
   response.cookies.set({ name: REF_COOKIE, value: referrer, path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 90 });
@@ -68,9 +75,9 @@ export async function referralRedirect(request: NextRequest, code: string, kind:
 /**
  * After a login or sign-up, record the referral for a brand-new account (Google sign-ups
  * can't carry it in sign-up metadata; the database ignores existing accounts), then
- * forget it.
+ * forget it. Returns the referrer when this sign-up was recorded for them.
  */
-export async function settleReferralCookie(userId: string, store: CookieStore) {
+export async function settleReferralCookie(userId: string, store: CookieStore): Promise<string | null> {
   const fresh = store.get(REF_COOKIE)?.value;
   let referrer = isUuid(fresh) ? fresh : null;
   if (!referrer) {
@@ -79,12 +86,15 @@ export async function settleReferralCookie(userId: string, store: CookieStore) {
     referrer = (oldLink && (await resolveReferralCode(oldLink, "link"))) || (oldContest && (await resolveReferralCode(oldContest, "contest"))) || null;
   }
 
+  let recorded = false;
   if (referrer) {
-    const { error } = await supabaseAdmin.rpc("attribute_referral", { p_user: userId, p_referrer: referrer });
+    const { data, error } = await supabaseAdmin.rpc("attribute_referral", { p_user: userId, p_referrer: referrer });
     if (error) console.error("attribute_referral failed:", error.message);
+    recorded = data === true;
   }
 
   forgetReferralCookies(store);
+  return recorded ? referrer : null;
 }
 
 /** Drop the referral-link cookies (new and old names) once they have done their job. */
@@ -200,25 +210,20 @@ export async function reviewReferralClaim(userId: string, adminId: string, decis
 }
 
 /**
- * A reward that was granted without its trading account (approved in the database, or the platform
- * was unreachable at claim time) gets the account here. The dashboard calls it on every visit, so a
- * granted reward never needs an admin to finish it. Returns true when an account was created.
+ * The contest reward needs no Claim click: once enough sign-ups count, the database grants it here
+ * (settle_referral_reward), and a granted reward without its trading account (the platform was
+ * unreachable, or a cron sweep granted it) gets the account. Called when a friend signs up (for the
+ * referrer), on every dashboard visit and on the Contest page. Returns true when an account was created.
  */
 export async function settlePendingReward(userId: string): Promise<boolean> {
-  const { data: purchase, error } = await supabaseAdmin
-    .from("purchases")
-    .select("id, user_id, email, program_key, account_size")
-    .eq("user_id", userId)
-    .eq("payment_method", "referral_reward")
-    .eq("payment_status", "paid")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error || !purchase) return false;
-  const { count } = await supabaseAdmin.from("trading_accounts").select("id", { count: "exact", head: true }).eq("purchase_id", purchase.id);
-  if (count) return false;
+  const { data: purchase, error } = await supabaseAdmin.rpc("settle_referral_reward", { p_user: userId });
+  if (error) {
+    console.error("settle_referral_reward failed:", error.message);
+    return false;
+  }
+  if (!purchase || typeof purchase !== "object") return false;
   try {
-    return (await provisionTradingAccountForPurchase(purchase)).created;
+    return (await provisionTradingAccountForPurchase(purchase as PurchaseForProvisioning)).created;
   } catch (err) {
     console.error("Pending referral reward could not be provisioned:", err);
     return false;

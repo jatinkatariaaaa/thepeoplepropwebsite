@@ -18,8 +18,10 @@ export async function GET() {
   try {
     let summary = await getReferralSummary(user.id);
     if (!summary) return NextResponse.json({ error: "No referral account" }, { status: 404 });
-    // a granted reward whose trading account is missing gets it now, then shows it
-    if (summary.reward.claimed && !summary.reward.accountId && (await settlePendingReward(user.id))) {
+    // a reward that is due is granted now (no Claim click needed), and a granted reward whose trading
+    // account is missing gets it; either way the page shows the account straight away
+    const due = summary.reward.claimed || (summary.reward.status !== "rejected" && summary.verified >= summary.reward.target);
+    if (due && !summary.reward.accountId && (await settlePendingReward(user.id))) {
       summary = (await getReferralSummary(user.id)) ?? summary;
     }
     return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
