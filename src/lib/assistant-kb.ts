@@ -24,7 +24,7 @@ function programBlock(key: ProgramKey): string {
     `## ${d.name} account (${d.motto})`,
     d.summary,
     `Evaluation:\n${phases}`,
-    `Funded account: ${d.funded.dailyLossPct}% max daily loss, ${d.funded.maxLossPct}% max overall loss, no profit target. Payout consistency limit ${d.funded.consistencyPct}%. Profit split ${p.profitSplit}% (${p.profitSplitMax}% with the split add-on).`,
+    `Funded account: ${d.funded.dailyLossPct}% max daily loss, ${d.funded.maxLossPct}% max overall loss, no profit target. Profit split ${p.profitSplit}% (${p.profitSplitMax}% with the split add-on).`,
     `Fees (${d.feeNote}): ${fees}`,
     key === "access" ? `Access pricing: ${money(PERKS.accessUpfront)} is paid at the start. The rest of the fee listed above is due within ${PERKS.accessActivationHours} hours of passing Phase 2. If the trader never passes, only the ${money(PERKS.accessUpfront)} was paid.` : "",
     `Fee refunded with the first payout: ${d.feeRefund ? "yes" : "no"}.`,
@@ -113,7 +113,7 @@ function rulesSummary(key: ProgramKey): string {
   const phases = d.phases.length
     ? d.phases.map((ph) => `${ph.label}: ${ph.targetPct}% profit target, ${ph.dailyLossPct}% daily loss limit, ${ph.maxLossPct}% overall loss limit, at least ${ph.minTradingDays} trading days`).join(". ")
     : "There is no evaluation: the account is funded from the first trade";
-  return `${d.name} rules. ${phases}. There is no time limit. Funded account: ${d.funded.dailyLossPct}% daily and ${d.funded.maxLossPct}% overall loss limits, no profit target, ${p.profitSplit}% profit split, and no single day may make up more than ${d.funded.consistencyPct}% of a payout. Leverage ${CONDITIONS.leverage}, commission ${CONDITIONS.commission}, and the trading day rolls over at ${CONDITIONS.dayRollover}. The full rulebook is at thepeopleprop.live/rules.`;
+  return `${d.name} rules. ${phases}. There is no time limit. Funded account: ${d.funded.dailyLossPct}% daily and ${d.funded.maxLossPct}% overall loss limits, no profit target, and a ${p.profitSplit}% profit split. Leverage ${CONDITIONS.leverage}, commission ${CONDITIONS.commission}, and the trading day rolls over at ${CONDITIONS.dayRollover}. The full rulebook is at thepeopleprop.live/rules.`;
 }
 
 const INSTRUMENTS = CONDITIONS.instruments.map((i) => `${i.group} (${i.examples})`).join(", ");

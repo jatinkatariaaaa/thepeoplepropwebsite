@@ -39,7 +39,6 @@ export interface Program {
   maxDrawdown: string;
   /** Min days per phase (eval). */
   minTradingDays: number;
-  consistencyRule: string;
   highlights: string[];
   /** Per-account-size fee map. Sizes that aren't offered for a program are absent. */
   fees: Partial<Record<AccountSize, number>>;
@@ -64,7 +63,6 @@ export const programs: Program[] = [
     dailyDrawdown: "4%",
     maxDrawdown: "7%",
     minTradingDays: 3,
-    consistencyRule: "40% on payouts",
     highlights: [
       "One phase, one target",
       "First 5 payouts on demand",
@@ -92,7 +90,6 @@ export const programs: Program[] = [
     dailyDrawdown: "5%",
     maxDrawdown: "10%",
     minTradingDays: 3,
-    consistencyRule: "40% on payouts",
     highlights: [
       "Lower fee, more headroom",
       "5% daily / 10% overall loss limit",
@@ -121,7 +118,6 @@ export const programs: Program[] = [
     dailyDrawdown: "4%",
     maxDrawdown: "8%",
     minTradingDays: 3,
-    consistencyRule: "40% on payouts",
     highlights: [
       "Three 6% phases — easy pacing",
       "Cheapest entry in our line-up",
@@ -150,7 +146,6 @@ export const programs: Program[] = [
     dailyDrawdown: "3%",
     maxDrawdown: "5%",
     minTradingDays: 0,
-    consistencyRule: "25% on payouts",
     highlights: [
       "No evaluation, funded from day one",
       "Static 5% loss limit, no trailing",
@@ -180,7 +175,6 @@ export const programs: Program[] = [
     dailyDrawdown: "5%",
     maxDrawdown: "10%",
     minTradingDays: 3,
-    consistencyRule: "40% on payouts",
     highlights: [
       "$5 to start the evaluation",
       "Pay the fee only after you pass",

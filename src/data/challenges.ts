@@ -10,7 +10,6 @@ export interface Challenge {
   maxDrawdown: number;
   profitSplit: number;
   minTradingDays: number;
-  consistencyRule: string;
   featured?: boolean;
   tag?: string;
 }
@@ -28,7 +27,6 @@ export const challenges: Challenge[] = [
     maxDrawdown: 8,
     profitSplit: 80,
     minTradingDays: 3,
-    consistencyRule: "30%",
     tag: "Starter",
   },
   {
@@ -43,7 +41,6 @@ export const challenges: Challenge[] = [
     maxDrawdown: 8,
     profitSplit: 85,
     minTradingDays: 3,
-    consistencyRule: "30%",
     tag: "Core",
   },
   {
@@ -58,7 +55,6 @@ export const challenges: Challenge[] = [
     maxDrawdown: 8,
     profitSplit: 90,
     minTradingDays: 3,
-    consistencyRule: "30%",
     featured: true,
     tag: "Most Popular",
   },
@@ -74,7 +70,6 @@ export const challenges: Challenge[] = [
     maxDrawdown: 8,
     profitSplit: 90,
     minTradingDays: 3,
-    consistencyRule: "30%",
     tag: "Elite",
   },
 ];

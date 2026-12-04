@@ -12,7 +12,7 @@ const VALUES = [
   {
     icon: Scale,
     title: "Radical fairness",
-    body: "Every rule we enforce is published before you pay a single dollar. No hidden consistency clauses, no mid-evaluation changes, no fine-print traps. If a rule is not in the public rulebook, it does not exist.",
+    body: "The public rulebook explains every trading and payout requirement before you choose an account.",
   },
   {
     icon: Zap,

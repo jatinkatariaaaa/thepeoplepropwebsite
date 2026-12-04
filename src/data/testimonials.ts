@@ -18,15 +18,6 @@ export const testimonials: Testimonial[] = [
       "I've evaluated with four prop firms before TPP. The execution feels like a real institutional desk — no slippage tricks, no shifting goalposts. Got my first payout in 11 days.",
   },
   {
-    name: "Sofía Carrasco",
-    handle: "@sofi.trades",
-    location: "Madrid, ES",
-    payout: "$9,610",
-    initials: "SC",
-    body:
-      "The consistency rule is actually fair here. It's about being a real trader, not gaming the system. The 90% split on the 25K is the highest I've seen anywhere.",
-  },
-  {
     name: "Daniel Park",
     handle: "@dpfx",
     location: "Seoul, KR",

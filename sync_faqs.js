@@ -64,11 +64,6 @@ const faqs = [
     category: "rules",
   },
   {
-    question: "What is the consistency rule?",
-    answer: "No single trading day's profit may exceed 30% of your total profit at payout review. This applies only on funded accounts, and it pauses payouts rather than breaching the account.",
-    category: "rules",
-  },
-  {
     question: "How does the scaling plan work?",
     answer: "After 4 months of consistent funded performance with 10% net profit and no rule breaches, your account scales by 25% of the original balance. Maximum scaled size is 4× the starting account.",
     category: "general",

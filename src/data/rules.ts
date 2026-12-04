@@ -40,13 +40,6 @@ export const rules: Rule[] = [
     details: ["1-Step 7%, 2-Step and Access 10%, 3-Step 8%, Instant 5%.", "Measured on equity from the starting balance of the account."],
   },
   {
-    id: "consistency-rule",
-    title: "Payout consistency",
-    icon: "scale",
-    summary: "No single day may be more than 40% of a payout, or 25% on Instant accounts.",
-    details: ["Checked only when you request a payout from a funded account.", "It can delay a payout. It never breaches the account."],
-  },
-  {
     id: "news-trading",
     title: "News trading",
     icon: "newspaper",

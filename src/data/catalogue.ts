@@ -165,7 +165,7 @@ export interface ProgramDetail {
   summary: string;
   bestFor: string[];
   phases: PhaseSpec[];
-  funded: PhaseSpec & { consistencyPct: number };
+  funded: PhaseSpec;
   /** Whether the evaluation fee comes back with the first payout. */
   feeRefund: boolean;
   feeNote: string;
@@ -177,7 +177,7 @@ export interface ProgramDetail {
 
 /* ── shared building blocks ── */
 
-const evalGuidelines = (extra: Guideline[] = []): Guideline[] => [
+const evalGuidelines = (): Guideline[] => [
   {
     title: "News trading",
     status: "allowed",
@@ -214,7 +214,6 @@ const evalGuidelines = (extra: Guideline[] = []): Guideline[] => [
     tag: "Manual only",
     body: "TPP Terminal is a manual trading platform. It has no EA, bot or API access, and third-party trade copiers cannot connect to it.",
   },
-  ...extra,
 ];
 
 const PROHIBITED = [
@@ -230,7 +229,6 @@ const sharedTerms = (o: {
   name: string;
   evalText: string;
   fundedLimits: string;
-  consistencyPct: number;
   feeClause: string;
   extra?: TermsSection[];
 }): TermsSection[] => [
@@ -265,7 +263,6 @@ const sharedTerms = (o: {
     clauses: [
       `Your first ${PERKS.onDemandPayouts} payouts on a funded account are on demand: you can request one whenever the account holds withdrawable profit. From payout ${PERKS.onDemandPayouts + 1} onward you can request once every ${PERKS.payoutCycleDays} days.`,
       "The default profit split is 80% to you. With the 100% Profit Split add-on you keep all of it.",
-      `Consistency: no single trading day may account for more than ${o.consistencyPct}% of the profit you are withdrawing. If one day is above that share, keep trading until it falls back under the limit. The account is not breached.`,
       `The minimum payout is $${PERKS.minPayout}. All positions must be closed when you request. The amount you withdraw is deducted from the account balance.`,
       "Identity verification (KYC) must be approved before your first payout is sent. Payouts are paid in USDT (TRC20, ERC20 or BEP20) or by bank transfer, to an account in your own name.",
       "Approved payouts are sent within 24 hours on business days.",
@@ -343,7 +340,6 @@ const DETAILS: ProgramDetail[] = [
       dailyLossPct: 4,
       maxLossPct: 7,
       minTradingDays: 0,
-      consistencyPct: 40,
       summary: "No profit target. The same 4% daily and 7% overall loss limits protect the account.",
     },
     feeRefund: true,
@@ -376,7 +372,6 @@ const DETAILS: ProgramDetail[] = [
       name: "1-Step",
       evalText: "The evaluation has one phase. You pass when your equity reaches 10% above the starting balance and you have traded on at least 3 separate trading days. A funded account of the same size is then issued to you.",
       fundedLimits: "Evaluation and funded account: maximum daily loss 4%, maximum overall loss 7% of the starting balance.",
-      consistencyPct: 40,
       feeClause: "The evaluation fee is charged once. The amount you paid is refunded with your first payout from the funded account.",
     }),
   },
@@ -414,7 +409,6 @@ const DETAILS: ProgramDetail[] = [
       dailyLossPct: 5,
       maxLossPct: 10,
       minTradingDays: 0,
-      consistencyPct: 40,
       summary: "No profit target. 5% daily and 10% overall loss limits stay the same.",
     },
     feeRefund: true,
@@ -448,7 +442,6 @@ const DETAILS: ProgramDetail[] = [
       name: "2-Step",
       evalText: "The evaluation has two phases. Phase 1 passes at 8% profit and Phase 2 at 5%, each with at least 3 separate trading days. Each phase is a new account at the original balance. A funded account of the same size is issued when Phase 2 is passed.",
       fundedLimits: "Both phases and the funded account: maximum daily loss 5%, maximum overall loss 10% of the starting balance.",
-      consistencyPct: 40,
       feeClause: "The evaluation fee is charged once and covers both phases. The amount you paid is refunded with your first payout from the funded account.",
     }),
   },
@@ -471,7 +464,6 @@ const DETAILS: ProgramDetail[] = [
       dailyLossPct: 4,
       maxLossPct: 8,
       minTradingDays: 0,
-      consistencyPct: 40,
       summary: "No profit target. 4% daily and 8% overall loss limits stay the same.",
     },
     feeRefund: true,
@@ -504,7 +496,6 @@ const DETAILS: ProgramDetail[] = [
       name: "3-Step",
       evalText: "The evaluation has three phases. Each phase passes at 6% profit with at least 3 separate trading days, and each is a new account at the original balance. A funded account of the same size is issued when Phase 3 is passed.",
       fundedLimits: "All three phases and the funded account: maximum daily loss 4%, maximum overall loss 8% of the starting balance.",
-      consistencyPct: 40,
       feeClause: "The evaluation fee is charged once and covers all three phases. The amount you paid is refunded with your first payout from the funded account.",
     }),
   },
@@ -523,7 +514,6 @@ const DETAILS: ProgramDetail[] = [
       dailyLossPct: 3,
       maxLossPct: 5,
       minTradingDays: 0,
-      consistencyPct: 25,
       summary: "No profit target and no evaluation. A 3% daily and a static 5% overall loss limit protect the account.",
     },
     feeRefund: false,
@@ -531,16 +521,9 @@ const DETAILS: ProgramDetail[] = [
     journey: [
       { title: "Buy the account", body: "Sizes from $5K to $300K. Your funded login is ready as soon as the payment clears." },
       { title: "Trade", body: "No target to chase. Keep inside 3% a day and 5% overall." },
-      { title: "Withdraw", body: "Request your first five payouts on demand. The 25% consistency rule is checked on each one." },
+      { title: "Withdraw", body: "Request your first five payouts on demand." },
     ],
-    guidelines: evalGuidelines([
-      {
-        title: "Consistency on payouts",
-        status: "limit",
-        tag: "25%",
-        body: "No single trading day may make up more than 25% of the profit you withdraw. It is checked when you request a payout and never breaches the account.",
-      },
-    ]).map((g) =>
+    guidelines: evalGuidelines().map((g) =>
       g.title === "News trading"
         ? {
             ...g,
@@ -562,11 +545,6 @@ const DETAILS: ProgramDetail[] = [
         category: "Rules",
       },
       {
-        q: "What is the 25% consistency rule?",
-        a: "When you request a payout, no single trading day may account for more than 25% of the profit being withdrawn. Example: to withdraw $4,000 of profit, your best day in that period must be $1,000 or less. If it is higher, keep trading until the ratio drops. Your account is never breached by this rule.",
-        category: "Payouts",
-      },
-      {
         q: "Is the Instant fee refunded?",
         a: "No. Evaluation fees are refunded with the first payout because the fee paid for a test you passed. An Instant account has no test, so its fee is not refunded.",
         category: "Payouts",
@@ -577,7 +555,6 @@ const DETAILS: ProgramDetail[] = [
       name: "Instant",
       evalText: "There is no evaluation. The account is a funded account from the moment it is issued and has no profit target.",
       fundedLimits: "Maximum daily loss 3%, maximum overall loss 5% of the starting balance.",
-      consistencyPct: 25,
       feeClause: "The account fee is charged once. It is not refunded with the first payout.",
     }),
   },
@@ -599,7 +576,6 @@ const DETAILS: ProgramDetail[] = [
       dailyLossPct: 5,
       maxLossPct: 10,
       minTradingDays: 0,
-      consistencyPct: 40,
       summary: "Issued once the account fee is paid. No profit target, 5% daily and 10% overall loss limits.",
     },
     feeRefund: false,
@@ -638,7 +614,6 @@ const DETAILS: ProgramDetail[] = [
       name: "Access",
       evalText: "The evaluation has two phases. Phase 1 passes at 8% profit and Phase 2 at 5%, each with at least 3 separate trading days. Each phase is a new account at the original balance.",
       fundedLimits: "Both phases and the funded account: maximum daily loss 5%, maximum overall loss 10% of the starting balance.",
-      consistencyPct: 40,
       feeClause: `The start fee of $${PERKS.accessUpfront} is charged at purchase and is not refundable. The account fee for your size is charged only after Phase 2 is passed and is not refunded with the first payout.`,
       extra: [
         {
@@ -694,7 +669,7 @@ export const generalFaqs: QA[] = [
   },
   {
     q: "What breaches an account?",
-    a: "Two things only: your equity touching the daily loss limit, or your equity touching the maximum loss limit. Both include floating losses. A breach closes the account. Rule checks at payout, such as consistency or the news window, can reduce a payout but never breach the account.",
+    a: "Two things only: your equity touching the daily loss limit, or your equity touching the maximum loss limit. Both include floating losses. A breach closes the account. At payout review, profit from trades inside the funded news window can be excluded.",
     category: "Rules",
   },
   {
@@ -745,11 +720,6 @@ export const generalFaqs: QA[] = [
   {
     q: "Do I need to verify my identity?",
     a: "Yes, once, before your first payout is sent. Upload a government ID and proof of address in your dashboard under Settings. Verification usually takes less than one business day.",
-    category: "Payouts",
-  },
-  {
-    q: "What is the consistency rule?",
-    a: "It applies only when you request a payout on a funded account. No single trading day may make up more than 40% of the profit you withdraw, or 25% on Instant accounts. If one day is too large a share, keep trading until it falls under the limit. It never breaches your account.",
     category: "Payouts",
   },
   {
@@ -865,7 +835,6 @@ export const policies: PolicyDoc[] = [
       {
         heading: "4. Checks before we pay",
         body: [
-          "Consistency: no single trading day may account for more than 40% of the profit being withdrawn, or 25% on Instant accounts.",
           "News window: profit from trades opened or closed within 2 minutes either side of a high-impact economic release is not paid.",
           "Conduct: we review the trading for the practices listed as not permitted in the trading rules.",
           "A failed check reduces or delays a payout. It does not breach the account unless a prohibited practice is found.",

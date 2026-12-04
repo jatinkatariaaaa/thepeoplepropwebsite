@@ -22,7 +22,6 @@ export function ChallengeCard({
   if (detailed) {
     rows.push(
       { label: "Min. Trading Days", value: `${c.minTradingDays}` },
-      { label: "Consistency Rule", value: c.consistencyRule },
     );
   }
 

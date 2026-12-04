@@ -251,7 +251,6 @@ export function ProgramPage({ programKey }: { programKey: ProgramKey }) {
     { icon: Zap, label: "Payouts 1 to 5", value: "On demand", note: "Request whenever you have profit" },
     { icon: CalendarClock, label: "Payout 6 onward", value: `Every ${PERKS.payoutCycleDays} days`, note: "One request per cycle" },
     { icon: CircleDollarSign, label: "Your share", value: `${split}%`, note: `${live?.profitSplitMax ?? 100}% with the split add-on` },
-    { icon: Gauge, label: "Consistency", value: `${d.funded.consistencyPct}%`, note: "Best day's share of a payout" },
     { icon: Wallet, label: "Minimum payout", value: `$${PERKS.minPayout}`, note: "USDT or bank transfer" },
     { icon: Coins, label: "Monthly stipend", value: usd(pctOf(size, PERKS.stipend.ratePct)), note: `${PERKS.stipend.ratePct}% of a ${compactUsd(size)} account` },
   ];

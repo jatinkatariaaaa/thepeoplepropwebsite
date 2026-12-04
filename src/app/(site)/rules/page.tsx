@@ -4,7 +4,7 @@ import { RulesPage } from "@/components/v2/glass/pages/rules-page";
 
 export const metadata: Metadata = {
   title: "Trading rules",
-  description: "The full TPP rulebook: profit target, daily and maximum loss, consistency, news trading, weekend holding, scaling and refunds.",
+  description: "The full TPP rulebook: profit target, daily and maximum loss, news trading, weekend holding, scaling and refunds.",
 };
 
 export default function Page() {
