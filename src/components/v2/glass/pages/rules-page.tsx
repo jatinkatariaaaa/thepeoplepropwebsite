@@ -38,7 +38,6 @@ function ObjectivesMatrix() {
     { label: "Max overall loss", note: "static, from the starting balance", cell: (k) => `${programDetails[k].funded.maxLossPct}%` },
     { label: "Min trading days", note: "per phase", cell: (k) => (programDetails[k].phases.length ? String(programDetails[k].phases[0].minTradingDays) : "—") },
     { label: "Time limit", cell: () => "None" },
-    { label: "Payout consistency", note: "best day's share of a payout", cell: (k) => `${programDetails[k].funded.consistencyPct}%` },
     { label: "Payouts", cell: () => `First ${PERKS.onDemandPayouts} on demand` },
     { label: "Fee refunded", note: "with the first payout", cell: (k) => (programDetails[k].feeRefund ? "yes" : "no") },
     {
@@ -190,7 +189,6 @@ const CHAPTERS: Chapter[] = [
     summary: "What we look at when you request a payout from a funded account.",
     points: [
       `Timing: payouts 1 to ${PERKS.onDemandPayouts} are on demand. From payout ${PERKS.onDemandPayouts + 1} you can request once every ${PERKS.payoutCycleDays} days.`,
-      "Consistency: no single trading day may make up more than 40% of the profit you withdraw, or 25% on Instant accounts. If one day is too large a share, keep trading until it is not.",
       `Amount: the minimum payout is $${PERKS.minPayout} after the split. All positions must be closed when you request.`,
       "The amount you withdraw leaves the account balance, and your daily loss limit is adjusted so the withdrawal is never counted as a loss.",
     ],

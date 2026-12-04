@@ -11,7 +11,6 @@ import {
   Copy,
   FileText,
   Percent,
-  Scale,
   ShieldAlert,
   SlidersHorizontal,
   Target,
@@ -126,7 +125,6 @@ export function Challenges({ className }: { className?: string } = {}) {
     { icon: CalendarDays, label: "Min. trading days", value: program.key === "instant" ? `${program.minTradingDays} on funded` : `${program.minTradingDays} per phase` },
     { icon: Percent, label: "Profit split", value: active.includes("split-100") ? "100%" : `${program.profitSplit}%` },
     { icon: FileText, label: "Payout cycle", value: program.payoutCycle },
-    { icon: Scale, label: "Consistency rule", value: program.consistencyRule },
     { icon: Bot, label: "EAs, news & weekend holds", value: "Allowed" },
   ];
 

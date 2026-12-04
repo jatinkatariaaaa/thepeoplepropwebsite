@@ -29,7 +29,6 @@ const PICK = [
   "What is the monthly stipend?",
   "How does the free reset work?",
   "Is my evaluation fee refunded?",
-  "What is the consistency rule?",
   "What is TPP Terminal?",
   "What are the spreads and commission?",
 ];

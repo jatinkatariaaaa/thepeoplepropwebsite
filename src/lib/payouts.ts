@@ -26,7 +26,6 @@ export interface PayoutCheck {
   nextEligibleAt: string | null;
   hasPending: boolean;
   openPositions: number;
-  consistency: { limitPct: number; bestDay: number; periodProfit: number; sharePct: number; ok: boolean; neededProfit: number };
   stipendBalance: number;
   feeRefund: number;
   minPayout: number;
@@ -42,9 +41,10 @@ export async function checkPayout(userId: string, accountRef: string): Promise<P
   const settings = await getPerkSettings();
 
   // Accept either the CRM account id or the terminal account id.
-  let { data: account } = await supabaseAdmin.from("trading_accounts").select("*, trading_rules(*)").eq("id", accountRef).eq("user_id", userId).maybeSingle();
+  const accountFields = "id, terminal_account_id, phase_group_id, program_key, profit_split";
+  let { data: account } = await supabaseAdmin.from("trading_accounts").select(accountFields).eq("id", accountRef).eq("user_id", userId).maybeSingle();
   if (!account) {
-    ({ data: account } = await supabaseAdmin.from("trading_accounts").select("*, trading_rules(*)").eq("terminal_account_id", accountRef).eq("user_id", userId).maybeSingle());
+    ({ data: account } = await supabaseAdmin.from("trading_accounts").select(accountFields).eq("terminal_account_id", accountRef).eq("user_id", userId).maybeSingle());
   }
   if (!account || !account.terminal_account_id) throw new Error("Account not found.");
 
@@ -77,25 +77,6 @@ export async function checkPayout(userId: string, accountRef: string): Promise<P
 
   const { count: openPositions } = await supabaseAdmin.from("positions").select("id", { count: "exact", head: true }).eq("account_id", terminal.id);
 
-  // Consistency: the best day's share of the profit made since the last payout.
-  const limitPct = Number(account.trading_rules?.consistency_pct) || 0;
-  let tradesQuery = supabaseAdmin.from("trades").select("net_pnl, close_time").eq("account_id", terminal.id);
-  if (last) tradesQuery = tradesQuery.gt("close_time", last.created_at);
-  const { data: trades } = await tradesQuery;
-  const byDay = new Map<string, number>();
-  for (const t of trades ?? []) {
-    // trading days roll over at 5pm New York
-    const day = new Date(new Date(t.close_time).toLocaleString("en-US", { timeZone: "America/New_York" }));
-    day.setHours(day.getHours() + 7);
-    const key = `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
-    byDay.set(key, (byDay.get(key) ?? 0) + Number(t.net_pnl));
-  }
-  const periodProfit = money([...byDay.values()].reduce((s, v) => s + v, 0));
-  const bestDay = money(Math.max(0, ...byDay.values()));
-  const sharePct = periodProfit > 0 ? money((bestDay / periodProfit) * 100) : 0;
-  const consistencyOk = limitPct <= 0 || bestDay <= 0 || (periodProfit > 0 && sharePct <= limitPct);
-  const neededProfit = limitPct > 0 ? money(bestDay / (limitPct / 100)) : 0;
-
   const { data: accruals } = await supabaseAdmin.from("stipend_accruals").select("amount").eq("user_id", userId).eq("status", "accrued");
   const stipendBalance = money((accruals ?? []).reduce((s, a) => s + Number(a.amount), 0));
 
@@ -119,9 +100,6 @@ export async function checkPayout(userId: string, accountRef: string): Promise<P
   if ((openPositions ?? 0) > 0) blockers.push("Close all open positions before requesting a payout.");
   if (profit <= 0) blockers.push("There is no profit to withdraw yet.");
   if (nextEligibleAt) blockers.push(`Your next payout can be requested on ${new Date(nextEligibleAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`);
-  if (!consistencyOk) {
-    blockers.push(`Consistency: your best day ($${bestDay.toLocaleString("en-US")}) is ${sharePct}% of this period's profit; the limit is ${limitPct}%. Reach $${neededProfit.toLocaleString("en-US")} of profit in this period to qualify.`);
-  }
 
   return {
     accountId: account.id,
@@ -137,7 +115,6 @@ export async function checkPayout(userId: string, accountRef: string): Promise<P
     nextEligibleAt,
     hasPending,
     openPositions: openPositions ?? 0,
-    consistency: { limitPct, bestDay, periodProfit, sharePct, ok: consistencyOk, neededProfit },
     stipendBalance,
     feeRefund,
     minPayout: settings.payoutMinAmount,

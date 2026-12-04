@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
-import { CalendarClock, CircleCheck, Coins, Gauge, HandCoins, ShieldCheck, TriangleAlert, Wallet, Zap } from "lucide-react";
+import { CalendarClock, CircleCheck, Coins, HandCoins, ShieldCheck, TriangleAlert, Wallet, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { PERKS } from "@/data/catalogue";
-import { Chip, Empty, Meter, Notice, PageTitle, Panel, PanelHead, SelectChevron, Spinner, Stat, btn, field, fieldLabel, selectField, table, type Tone } from "@/components/dashboard/glass";
+import { Chip, Empty, Notice, PageTitle, Panel, PanelHead, SelectChevron, Spinner, Stat, btn, field, fieldLabel, selectField, table, type Tone } from "@/components/dashboard/glass";
 
 /**
  * Payouts and rewards. The figures in the request panel come from
@@ -31,7 +31,6 @@ type Check = {
   onDemand: boolean;
   onDemandLeft: number;
   nextEligibleAt: string | null;
-  consistency: { limitPct: number; bestDay: number; periodProfit: number; sharePct: number; ok: boolean; neededProfit: number };
   stipendBalance: number;
   feeRefund: number;
   minPayout: number;
@@ -282,20 +281,6 @@ export function PayoutsClient() {
                   <p className="flex items-center gap-2 text-[13px] text-[var(--g-muted-ink)]">
                     <CalendarClock className="h-4 w-4" /> Next request from {date(check.nextEligibleAt)}
                   </p>
-                )}
-                {check.consistency.limitPct > 0 && (
-                  <div>
-                    <div className="mb-2 flex items-baseline justify-between text-[13px]">
-                      <span className="flex items-center gap-1.5 text-[var(--g-muted-ink)]">
-                        <Gauge className="h-4 w-4" /> Consistency (limit {check.consistency.limitPct}%)
-                      </span>
-                      <span className={cn("g-num font-semibold", check.consistency.ok ? "text-[var(--g-ink)]" : "text-red-600")}>{check.consistency.sharePct}%</span>
-                    </div>
-                    <Meter value={Math.min(100, (check.consistency.sharePct / Math.max(1, check.consistency.limitPct)) * 100)} tone={check.consistency.ok ? "emerald" : "red"} />
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-[var(--g-muted-ink)]">
-                      Best day {usd(check.consistency.bestDay)} of {usd(check.consistency.periodProfit)} made since your last payout.
-                    </p>
-                  </div>
                 )}
               </div>
             </Panel>

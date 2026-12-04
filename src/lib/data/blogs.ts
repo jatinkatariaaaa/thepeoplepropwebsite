@@ -153,7 +153,7 @@ export const blogs: BlogPost[] = [
         heading: 'After You Pass: Transitioning to a Funded Account',
         paragraphs: [
           'Passing the challenge is a milestone, but the real journey begins with the funded account. Many traders pass the evaluation only to blow their live funded account within the first two weeks. The reason is almost always a shift in mindset — they start trading as if the money is "free" and abandon the discipline that got them funded.',
-          'Treat the funded account with even more respect than the challenge. The rules still apply — daily drawdown, max drawdown, and consistency requirements. At The People Prop, funded traders receive up to 90% profit splits, which means every dollar you protect and grow directly impacts your income. Think of the funded account as a long-term career, not a short-term windfall.',
+          'Treat the funded account with even more respect than the challenge. Daily and overall drawdown limits still apply. At The People Prop, funded traders receive up to 90% profit splits, which means every dollar you protect and grow directly impacts your income. Think of the funded account as a long-term career, not a short-term windfall.',
           'Start your funded account with the same or even smaller position sizes than you used during the challenge. As your balance grows and your consistency is proven, you can gradually scale up. This patient approach is how professional funded traders build accounts from $50K to $200K and beyond.',
         ],
         tip: 'Set a personal rule: your first two weeks on a funded account use 50% of your normal position size. This gives you time to adjust to the psychology of live capital with minimal risk.',
