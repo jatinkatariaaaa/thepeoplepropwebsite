@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { KycPanel } from "@/components/dashboard/KycPanel";
+import { countryOptions } from "@/data/countries";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { User, Lock } from "lucide-react";
@@ -344,23 +345,21 @@ export default function SettingsPage() {
                 </div>
 
                 <div>
-                  <label className={fieldLabel}>Country</label>
+                  <label htmlFor="profile-country" className={fieldLabel}>Country</label>
                   <div className="relative">
                     <select
+                      id="profile-country"
                       name="country"
+                      autoComplete="country-name"
                       value={formData.country}
                       onChange={handleChange}
                       className={cn(field(), selectField)}
                     >
                       <option value="">Select country...</option>
-                      <option value="India">India</option>
-                      <option value="United States">United States</option>
-                      <option value="United Kingdom">United Kingdom</option>
-                      <option value="Canada">Canada</option>
-                      <option value="Australia">Australia</option>
-                      <option value="Germany">Germany</option>
-                      <option value="UAE">UAE</option>
-                      <option value="Singapore">Singapore</option>
+                      {formData.country && !countryOptions.some(({ value }) => value === formData.country) && (
+                        <option value={formData.country}>{formData.country}</option>
+                      )}
+                      {countryOptions.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
                     </select>
                     <SelectChevron />
                   </div>
