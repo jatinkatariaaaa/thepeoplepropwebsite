@@ -74,13 +74,13 @@ async function imageType(file: File) {
   return null;
 }
 
-async function discardImage(path: string | null) {
+export async function discardBroadcastImage(path: string | null) {
   if (!path) return;
   const { error } = await broadcastImages().remove([path]);
   if (error) console.error("Could not clean up broadcast image:", error.message);
 }
 
-export async function saveBroadcastDraft(request: Request, authorId: string, previous?: BroadcastDraft) {
+export async function saveBroadcast(request: Request, authorId: string, previous?: BroadcastDraft) {
   if (!request.headers.get("content-type")?.startsWith("multipart/form-data")) return jsonError("Send the broadcast form.", 415);
   if (Number(request.headers.get("content-length")) > BROADCAST_IMAGE_LIMIT + 64 * 1024) {
     return jsonError("Images must be 3 MB or smaller.", 413);
@@ -91,11 +91,12 @@ export async function saveBroadcastDraft(request: Request, authorId: string, pre
     const input = form.get(name);
     return typeof input === "string" ? input.trim() : "";
   };
-  if (previous && (previous.status !== "draft" || value("revision") !== String(previous.revision))) return broadcastConflict();
+  if (previous && value("revision") !== String(previous.revision)) return broadcastConflict();
 
   const title = value("title");
   const body = value("body");
   if (!title || title.length > BROADCAST_LIMITS.title) return jsonError("Enter a title of up to 100 characters.");
+  if (previous && previous.status !== "draft" && !body) return jsonError("Enter a message.");
   if (body.length > BROADCAST_LIMITS.body) return jsonError("Keep the message to 3,000 characters or fewer.");
 
   const ctaLabel = value("cta_label");
@@ -143,15 +144,15 @@ export async function saveBroadcastDraft(request: Request, authorId: string, pre
 
   const write = previous
     ? supabaseAdmin.from("broadcasts").update({ ...fields, revision: previous.revision + 1, updated_at: new Date().toISOString() })
-      .eq("id", id).eq("revision", previous.revision).eq("status", "draft")
+      .eq("id", id).eq("revision", previous.revision).eq("status", previous.status)
     : supabaseAdmin.from("broadcasts").insert({ ...fields, id, created_by: authorId });
   const { data, error } = await write.select("id").maybeSingle();
   if (error) throw error; // A transport error can be ambiguous, so leave the uploaded asset intact.
   if (!data) {
-    await discardImage(newImagePath);
+    await discardBroadcastImage(newImagePath);
     return broadcastConflict();
   }
-  if (oldImagePath !== fields.image_path) await discardImage(oldImagePath);
+  if (oldImagePath !== fields.image_path) await discardBroadcastImage(oldImagePath);
   return Response.json({ id }, { status: previous ? 200 : 201 });
 }
 

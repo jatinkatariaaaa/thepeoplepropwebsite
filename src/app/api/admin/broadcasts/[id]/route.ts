@@ -1,7 +1,7 @@
 import { logAudit } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/api-auth";
 import {
-  broadcastConflict, duplicateBroadcast, getBroadcastDraft, isBroadcastExpired, saveBroadcastDraft, withBroadcastOwner,
+  broadcastConflict, discardBroadcastImage, duplicateBroadcast, getBroadcastDraft, isBroadcastExpired, saveBroadcast, withBroadcastOwner,
 } from "@/lib/broadcasts-server";
 import { isUuid } from "@/lib/certificates/types";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -32,7 +32,15 @@ export async function PATCH(request: Request, { params }: Context) {
   return withBroadcastOwner(request, async (owner) => {
     const previous = isUuid(id) ? await getBroadcastDraft(id) : null;
     if (!previous) return jsonError("Broadcast not found.", 404);
-    return saveBroadcastDraft(request, owner.user.id, previous);
+    const response = await saveBroadcast(request, owner.user.id, previous);
+    if (response.ok) {
+      await logAudit({
+        adminId: owner.user.id, adminEmail: owner.email, request, action: "edit_broadcast",
+        entityType: "broadcast", entityId: id, oldValue: { status: previous.status, revision: previous.revision },
+        newValue: { status: previous.status, revision: previous.revision + 1 },
+      });
+    }
+    return response;
   });
 }
 
@@ -42,11 +50,26 @@ export async function POST(request: Request, { params }: Context) {
     if (!request.headers.get("content-type")?.startsWith("application/json")) return jsonError("Send a JSON request.", 415);
     const payload = await request.json().catch(() => null);
     const action = payload?.action;
-    if (action !== "publish" && action !== "archive" && action !== "duplicate") return jsonError("Choose a valid action.");
+    if (action !== "publish" && action !== "archive" && action !== "duplicate" && action !== "delete") {
+      return jsonError("Choose a valid action.");
+    }
     const record = isUuid(id) ? await getBroadcastDraft(id) : null;
     if (!record) return jsonError("Broadcast not found.", 404);
     if (payload.revision !== record.revision) return broadcastConflict();
     if (action === "duplicate") return duplicateBroadcast(record, owner.user.id);
+    if (action === "delete") {
+      const { data, error } = await supabaseAdmin.from("broadcasts").delete()
+        .eq("id", id).eq("revision", record.revision).select("id,image_path").maybeSingle();
+      if (error) throw error;
+      if (!data) return broadcastConflict();
+      // Once the row is gone, a new edit cannot reference this image.
+      await discardBroadcastImage(data.image_path);
+      await logAudit({
+        adminId: owner.user.id, adminEmail: owner.email, request, action: "delete_broadcast",
+        entityType: "broadcast", entityId: id, oldValue: { status: record.status, revision: record.revision },
+      });
+      return Response.json({ id });
+    }
 
     const publishing = action === "publish";
     const requiredStatus = publishing ? "draft" : "published";

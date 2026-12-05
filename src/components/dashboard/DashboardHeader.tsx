@@ -45,6 +45,7 @@ export function DashboardHeader() {
   const [bellOpen, setBellOpen] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementBell>({ unread: 0, items: [] });
+  const [announcementStatus, setAnnouncementStatus] = useState<"loading" | "ready" | "error">("loading");
   const unreadNotes = notes.filter((n) => !n.read_at).length;
   const unread = unreadNotes + announcements.unread;
   const searchRef = useRef<HTMLDivElement>(null);
@@ -56,8 +57,11 @@ export function DashboardHeader() {
     if (!force && now - announcementRequest.current.at < 15_000) return;
     const generation = announcementRequest.current.generation + 1;
     announcementRequest.current = { at: now, generation };
+    setAnnouncementStatus("loading");
     const { data } = await supabase.rpc("announcement_bell");
-    if (data && announcementRequest.current.generation === generation) setAnnouncements(data as AnnouncementBell);
+    if (announcementRequest.current.generation !== generation) return;
+    if (data) setAnnouncements(data as AnnouncementBell);
+    setAnnouncementStatus(data ? "ready" : "error");
   }, []);
 
   useEffect(() => {
@@ -135,7 +139,7 @@ export function DashboardHeader() {
     const next = !bellOpen;
     setBellOpen(next);
     if (!next) return;
-    void loadAnnouncements();
+    void loadAnnouncements(true);
     if (unreadNotes > 0) {
       const now = new Date().toISOString();
       const ids = notes.filter((n) => !n.read_at).map((n) => n.id);
@@ -245,7 +249,13 @@ export function DashboardHeader() {
                   <p className="text-[13.5px] font-semibold text-[var(--g-ink)]">Notifications</p>
                 </div>
                 <div className="max-h-[360px] overflow-y-auto p-1.5 [scrollbar-width:thin]">
-                  {announcements.items.map((item) => (
+                  {announcementStatus === "loading" && (
+                    <p role="status" className="px-3 py-2.5 text-[12.5px] text-[var(--g-muted-ink)]">Checking announcements…</p>
+                  )}
+                  {announcementStatus === "error" && (
+                    <p role="status" className="px-3 py-2.5 text-[12.5px] text-[var(--g-muted-ink)]">Couldn’t load announcements. Reopen notifications to retry.</p>
+                  )}
+                  {announcementStatus === "ready" && announcements.items.map((item) => (
                     <Link key={item.id} href={`${ANNOUNCEMENTS_PATH}/${item.id}`} prefetch={false}
                       onClick={() => setBellOpen(false)} className="block rounded-[14px] px-3 py-2.5 transition-colors hover:bg-black/[0.04]">
                       <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-[var(--g-muted-ink)]">
@@ -257,7 +267,7 @@ export function DashboardHeader() {
                       <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[var(--g-muted-ink)] [overflow-wrap:anywhere]">{item.summary}</p>
                     </Link>
                   ))}
-                  {notes.length === 0 && announcements.items.length === 0 ? (
+                  {notes.length === 0 && announcements.items.length === 0 && announcementStatus === "ready" ? (
                     <p className="px-3 py-6 text-center text-[13px] text-[var(--g-muted-ink)]">Nothing yet. Account, payout and stipend updates appear here.</p>
                   ) : (
                     notes.map((n) => (
