@@ -18,6 +18,7 @@ import {
   Boxes,
   Wallet,
   MessageSquare,
+  Megaphone,
   FileText,
   HelpCircle,
   BarChart3,
@@ -101,6 +102,7 @@ const sections: NavSection[] = [
   {
     title: "CONTENT",
     items: [
+      { icon: Megaphone, label: "Broadcasts", href: "/admin/broadcasts" },
       { icon: MessageSquare, label: "Support Tickets", href: "/admin/tickets" },
       { icon: Sparkles, label: "Assistant Log", href: "/admin/assistant" },
       { icon: HelpCircle, label: "FAQs", href: "/admin/faqs" },
