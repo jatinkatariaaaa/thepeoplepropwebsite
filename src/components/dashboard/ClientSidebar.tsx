@@ -17,6 +17,7 @@ import {
   LifeBuoy,
   ListOrdered,
   LogOut,
+  Megaphone,
   Menu,
   Plus,
   Settings,
@@ -57,6 +58,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: "Community",
     items: [
+      { icon: Megaphone, label: "Announcements", href: "/dashboard/announcements" },
       { icon: ListOrdered, label: "Leaderboard", href: "/dashboard/leaderboard" },
       { icon: Trophy, label: "Competitions", href: "/dashboard/competitions" },
       { icon: Gift, label: "Contest", href: "/dashboard/contest" },

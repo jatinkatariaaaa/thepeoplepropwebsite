@@ -5,6 +5,7 @@ import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { Bell, MessageCircle, Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useAdminRole } from "@/lib/admin-context";
 
 const targets = [
   { label: "Overview", href: "/admin", keywords: "overview dashboard home revenue" },
@@ -24,6 +25,7 @@ const targets = [
   { label: "Coupons", href: "/admin/coupons", keywords: "coupons promo discount" },
   { label: "Contest Referrals", href: "/admin/contest", keywords: "contest referrals" },
   { label: "Support Tickets", href: "/admin/tickets", keywords: "support tickets messages" },
+  { label: "Broadcasts", href: "/admin/broadcasts", keywords: "announcements offers broadcasts message all users", superOnly: true },
   { label: "Assistant Log", href: "/admin/assistant", keywords: "assistant ai chat questions" },
   { label: "FAQs", href: "/admin/faqs", keywords: "faq questions answers" },
   { label: "CMS", href: "/admin/cms", keywords: "cms content pages" },
@@ -39,6 +41,7 @@ const targets = [
 
 export function AdminHeader() {
   const router = useRouter();
+  const { role } = useAdminRole();
   const [displayName, setDisplayName] = useState("");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -65,7 +68,9 @@ export function AdminHeader() {
   }, []);
 
   const q = query.trim().toLowerCase();
-  const results = q ? targets.filter((t) => t.label.toLowerCase().includes(q) || t.keywords.includes(q)).slice(0, 7) : [];
+  const results = q ? targets.filter((t) =>
+    (!t.superOnly || role === "super_admin") && (t.label.toLowerCase().includes(q) || t.keywords.includes(q))
+  ).slice(0, 7) : [];
   const go = (href: string) => {
     setQuery("");
     setOpen(false);

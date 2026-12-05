@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Bell, LifeBuoy, Plus, Search } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bell, ChevronRight, LifeBuoy, Megaphone, Plus, Search } from "lucide-react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
+import { ANNOUNCEMENT_READ_EVENT, ANNOUNCEMENTS_PATH, type AnnouncementBell } from "@/lib/broadcasts";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { btn } from "./glass";
@@ -20,6 +21,7 @@ const searchTargets = [
   { label: "Calendar", href: "/dashboard/calendar", keywords: "calendar economic events news" },
   { label: "Leaderboard", href: "/dashboard/leaderboard", keywords: "leaderboard ranking top traders" },
   { label: "Competitions", href: "/dashboard/competitions", keywords: "competitions tournament" },
+  { label: "Announcements", href: ANNOUNCEMENTS_PATH, keywords: "announcements offers broadcasts news updates" },
   { label: "Contest", href: "/dashboard/contest", keywords: "contest giveaway prize" },
   { label: "Settings", href: "/dashboard/settings", keywords: "settings profile account kyc password identity" },
   { label: "New account", href: "/dashboard/new-challenge", keywords: "new challenge buy start evaluation account" },
@@ -42,9 +44,32 @@ export function DashboardHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
-  const unread = notes.filter((n) => !n.read_at).length;
+  const [announcements, setAnnouncements] = useState<AnnouncementBell>({ unread: 0, items: [] });
+  const unreadNotes = notes.filter((n) => !n.read_at).length;
+  const unread = unreadNotes + announcements.unread;
   const searchRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLDivElement>(null);
+  const announcementRequest = useRef({ at: 0, generation: 0 });
+
+  const loadAnnouncements = useCallback(async (force = false) => {
+    const now = Date.now();
+    if (!force && now - announcementRequest.current.at < 15_000) return;
+    const generation = announcementRequest.current.generation + 1;
+    announcementRequest.current = { at: now, generation };
+    const { data } = await supabase.rpc("announcement_bell");
+    if (data && announcementRequest.current.generation === generation) setAnnouncements(data as AnnouncementBell);
+  }, []);
+
+  useEffect(() => {
+    const onRead = () => { void loadAnnouncements(true); };
+    const onFocus = () => { void loadAnnouncements(); };
+    window.addEventListener(ANNOUNCEMENT_READ_EVENT, onRead);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener(ANNOUNCEMENT_READ_EVENT, onRead);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [loadAnnouncements]);
 
   useEffect(() => {
     async function loadUser() {
@@ -53,6 +78,7 @@ export function DashboardHeader() {
           data: { session },
         } = await supabase.auth.getSession();
         if (!session?.user) return;
+        void loadAnnouncements();
 
         const { data: profile } = await supabase
           .from("profiles")
@@ -81,7 +107,7 @@ export function DashboardHeader() {
       }
     }
     loadUser();
-  }, []);
+  }, [loadAnnouncements]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -108,7 +134,9 @@ export function DashboardHeader() {
   const openBell = async () => {
     const next = !bellOpen;
     setBellOpen(next);
-    if (next && unread > 0) {
+    if (!next) return;
+    void loadAnnouncements();
+    if (unreadNotes > 0) {
       const now = new Date().toISOString();
       const ids = notes.filter((n) => !n.read_at).map((n) => n.id);
       setNotes((prev) => prev.map((n) => (n.read_at ? n : { ...n, read_at: now })));
@@ -123,7 +151,7 @@ export function DashboardHeader() {
   };
 
   return (
-    <header className="mt-16 flex w-full items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:mt-0 lg:px-8 lg:pt-7">
+    <header className="relative mt-16 flex w-full items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:mt-0 lg:px-8 lg:pt-7">
       {/* Greeting */}
       <div className="flex min-w-0 items-center gap-3">
         <div className="g-card-dark g-hair hidden h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold text-white sm:grid">
@@ -199,9 +227,11 @@ export function DashboardHeader() {
         >
           <LifeBuoy className="h-[18px] w-[18px]" />
         </Link>
-        <div ref={bellRef} className="relative">
+        <div ref={bellRef} className="sm:relative">
           <button
             aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+            aria-expanded={bellOpen}
+            aria-controls="dashboard-notifications"
             onClick={() => void openBell()}
             className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/65 text-[var(--g-muted-ink)] ring-1 ring-black/[0.08] backdrop-blur-md transition-colors hover:bg-white hover:text-[var(--g-ink)]"
           >
@@ -209,13 +239,25 @@ export function DashboardHeader() {
             {unread > 0 ? <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-[var(--g-lime)] ring-2 ring-[#0e1110]" /> : null}
           </button>
           {bellOpen && (
-            <div className="absolute top-full right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)]">
+            <div id="dashboard-notifications" className="absolute inset-x-4 top-full z-40 mt-2 sm:right-0 sm:left-auto sm:w-80">
               <div className="g-glass-light g-hair g-hair-ink overflow-hidden rounded-[20px]">
                 <div className="border-b border-black/[0.06] px-4 py-3">
                   <p className="text-[13.5px] font-semibold text-[var(--g-ink)]">Notifications</p>
                 </div>
                 <div className="max-h-[360px] overflow-y-auto p-1.5 [scrollbar-width:thin]">
-                  {notes.length === 0 ? (
+                  {announcements.items.map((item) => (
+                    <Link key={item.id} href={`${ANNOUNCEMENTS_PATH}/${item.id}`} prefetch={false}
+                      onClick={() => setBellOpen(false)} className="block rounded-[14px] px-3 py-2.5 transition-colors hover:bg-black/[0.04]">
+                      <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-[var(--g-muted-ink)]">
+                        <Megaphone aria-hidden="true" className="h-3 w-3 shrink-0" /> Announcement
+                        {!item.is_read && <span className="rounded-full bg-[var(--g-lime)] px-1.5 text-[#263709]">Unread</span>}
+                        <span className="ml-auto shrink-0 font-normal">{ago(item.published_at)}</span>
+                      </div>
+                      <p className="mt-1 truncate text-[13.5px] font-semibold text-[var(--g-ink)]">{item.title}</p>
+                      <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[var(--g-muted-ink)] [overflow-wrap:anywhere]">{item.summary}</p>
+                    </Link>
+                  ))}
+                  {notes.length === 0 && announcements.items.length === 0 ? (
                     <p className="px-3 py-6 text-center text-[13px] text-[var(--g-muted-ink)]">Nothing yet. Account, payout and stipend updates appear here.</p>
                   ) : (
                     notes.map((n) => (
@@ -229,6 +271,10 @@ export function DashboardHeader() {
                     ))
                   )}
                 </div>
+                <Link href={ANNOUNCEMENTS_PATH} onClick={() => setBellOpen(false)}
+                  className="flex items-center justify-between gap-2 border-t border-black/[0.06] px-4 py-3 text-[13px] font-semibold text-[var(--g-ink)] hover:bg-black/[0.04]">
+                  View all announcements <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
               </div>
             </div>
           )}
