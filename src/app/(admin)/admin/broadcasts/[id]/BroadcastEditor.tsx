@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Archive, Copy, ImagePlus, Monitor, Send, Smartphone, X } from "lucide-react";
+import { ArrowLeft, Archive, Copy, ImagePlus, Monitor, Pencil, Send, Smartphone, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Link from "@/components/IntentLink";
 import { BroadcastMessage } from "@/components/dashboard/BroadcastMessage";
@@ -13,8 +13,31 @@ import {
 } from "@/lib/broadcasts";
 import { cn } from "@/lib/utils";
 
-type Action = "publish" | "archive" | "duplicate";
-type Confirmation = { action: "publish"; audience: number } | { action: "archive" };
+type Action = "publish" | "archive" | "duplicate" | "delete";
+type Confirmation = { action: "publish"; audience: number } | { action: "archive" | "delete" };
+
+const actionSuccess = {
+  publish: "Broadcast published",
+  archive: "Broadcast archived",
+  duplicate: "Draft duplicated",
+  delete: "Broadcast deleted",
+};
+
+const confirmationLabels = {
+  publish: { title: "Publish to all users?", button: "Publish broadcast" },
+  archive: { title: "Archive broadcast?", button: "Archive broadcast" },
+  delete: { title: "Delete broadcast?", button: "Delete broadcast" },
+};
+
+function confirmationMessage(confirmation: Confirmation) {
+  if (confirmation.action === "publish") {
+    return `${confirmation.audience.toLocaleString("en-US")} registered accounts can see this in their dashboard. New users can see it while it’s active.`;
+  }
+  if (confirmation.action === "archive") {
+    return "This will remove the announcement from user dashboards and notification bells. You can still view it in Broadcasts.";
+  }
+  return "Permanently remove this message from Broadcasts, user dashboards and notification bells. This cannot be undone.";
+}
 
 const getFields = (record: BroadcastDraft | null) => ({
   title: record?.title ?? "",
@@ -42,12 +65,14 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
   const [preview, setPreview] = useState<"desktop" | "mobile">("desktop");
   const [busy, setBusy] = useState(false);
   const [navigating, navigate] = useTransition();
+  const [editingDetails, setEditingDetails] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const locked = busy || navigating;
-  const editing = !record || record.status === "draft";
+  const isDraft = !record || record.status === "draft";
+  const editing = isDraft || editingDetails;
   const hasImage = Boolean(attachment || (record?.image_path && !removeImage));
   const visibleImage = attachment?.url ?? (removeImage ? null : imageUrl);
   const api = record ? `/api/admin/broadcasts/${record.id}` : "/api/admin/broadcasts";
@@ -55,6 +80,10 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
   useEffect(() => {
     return () => { if (attachment) URL.revokeObjectURL(attachment.url); };
   }, [attachment]);
+
+  useEffect(() => {
+    if (confirmation && !dialog.current?.open) dialog.current?.showModal();
+  }, [confirmation]);
 
   function update<K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) {
     setDraft((fields) => ({ ...fields, [key]: value }));
@@ -86,6 +115,15 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
     }
   }
 
+  function cancelEditing() {
+    setDraft(getFields(record));
+    setDirty(false);
+    setAttachment(null);
+    setRemoveImage(false);
+    setError("");
+    setEditingDetails(false);
+  }
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked) return;
@@ -100,7 +138,7 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
       const result = await requestBroadcast<{ id: string }>(api, {
         method: record ? "PATCH" : "POST", body: data, headers: { [BROADCAST_ADMIN_HEADER]: "1" },
       });
-      toast.success("Draft saved");
+      toast.success(isDraft ? "Draft saved" : "Changes saved");
       navigate(() => {
         if (record) router.refresh();
         else router.replace(`${BROADCASTS_PATH}/${result.id}`);
@@ -109,13 +147,17 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
   }
 
   function review() {
-    if (!record || dirty || locked) return;
+    if (record?.status !== "draft" || dirty || locked) return;
     void perform(async () => {
       const result = await requestBroadcast<{ audience: number; revision: number }>(api, { cache: "no-store" });
       if (result.revision !== record.revision) throw new Error("This draft has changed. Reopen it to review the latest version.");
       setConfirmation({ action: "publish", audience: result.audience });
-      dialog.current?.showModal();
     });
+  }
+
+  function confirm(action: "archive" | "delete") {
+    setError("");
+    setConfirmation({ action });
   }
 
   function act(action: Action) {
@@ -127,15 +169,17 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
         body: JSON.stringify({ action, revision: record.revision }),
       });
       dialog.current?.close();
-      toast.success(action === "publish" ? "Broadcast published" : action === "archive" ? "Broadcast archived" : "Draft duplicated");
+      toast.success(actionSuccess[action]);
       navigate(() => {
-        if (action === "duplicate") router.push(`${BROADCASTS_PATH}/${result.id}`);
+        if (action === "delete") router.replace(BROADCASTS_PATH);
+        else if (action === "duplicate") router.push(`${BROADCASTS_PATH}/${result.id}`);
         else router.refresh();
       });
     });
   }
 
-  const status = record?.status === "archived" ? "Archived" : editing ? "Draft" : expired ? "Expired" : "Published";
+  const status = record?.status === "archived" ? "Archived" : isDraft ? "Draft" : expired ? "Expired" : "Published";
+  const confirmationLabel = confirmation && confirmationLabels[confirmation.action];
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -143,21 +187,32 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All broadcasts
       </Link>
       <PageTitle lead={editing ? (record ? "Edit broadcast" : "New broadcast") : "Broadcast details"}
-        lede={editing ? "Preview how your announcement will look before publishing to all registered users." : undefined}>
+        lede={isDraft ? "Preview how your announcement will look before publishing to all registered users."
+          : editingDetails && status === "Published" ? "Saving will update the announcement on user dashboards." : undefined}>
         <Chip tone={status === "Published" ? "emerald" : "neutral"}>{status}</Chip>
         {dirty && <span className="text-[12px] font-medium text-[var(--g-muted-ink)]">Unsaved changes</span>}
-        {record && !dirty && (
+        {record && !editing && (
+          <button type="button" disabled={locked} onClick={() => {
+            setError("");
+            setEditingDetails(true);
+          }} className={cn(btn.lime, btn.sm)}>
+            <Pencil aria-hidden="true" className="h-4 w-4" /> Edit broadcast
+          </button>
+        )}
+        {record && !editingDetails && !dirty && (
           <button type="button" onClick={() => act("duplicate")} disabled={locked} className={cn(btn.light, btn.sm)}>
             <Copy aria-hidden="true" className="h-4 w-4" /> Duplicate as draft
           </button>
         )}
-        {record?.status === "published" && (
-          <button type="button" disabled={locked} onClick={() => {
-            setError("");
-            setConfirmation({ action: "archive" });
-            dialog.current?.showModal();
-          }} className={cn(btn.light, btn.sm)}>
+        {record?.status === "published" && !editingDetails && (
+          <button type="button" disabled={locked} onClick={() => confirm("archive")} className={cn(btn.light, btn.sm)}>
             <Archive aria-hidden="true" className="h-4 w-4" /> Archive
+          </button>
+        )}
+        {record && !editingDetails && (
+          <button type="button" disabled={locked} onClick={() => confirm("delete")}
+            className={cn(btn.light, btn.sm, "text-[#aa2525] hover:text-[#791717]")}>
+            <Trash2 aria-hidden="true" className="h-4 w-4" /> Delete broadcast
           </button>
         )}
       </PageTitle>
@@ -179,7 +234,7 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
                 <div>
                   <label htmlFor="broadcast-body" className={fieldLabel}>Message</label>
                   <textarea id="broadcast-body" value={draft.body} onChange={(e) => update("body", e.target.value)}
-                    maxLength={BROADCAST_LIMITS.body} rows={5} className={cn(field(), "h-auto! resize-y py-3")}
+                    maxLength={BROADCAST_LIMITS.body} required={!isDraft} rows={5} className={cn(field(), "h-auto! resize-y py-3")}
                     placeholder="Share the offer, the code and when it ends." />
                 </div>
                 <div className="rounded-[18px] border border-dashed border-black/15 px-3.5 py-3">
@@ -223,6 +278,11 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
                     <label htmlFor="broadcast-expiry" className={fieldLabel}>End time (UTC) <span className="font-normal">(optional)</span></label>
                     <input id="broadcast-expiry" type="datetime-local" value={draft.expires_at}
                       onChange={(e) => update("expires_at", e.target.value)} className={cn(field(), "min-w-0 max-w-full")} />
+                    {record?.status === "published" && expired && (
+                      <p className="mt-2 text-[12px] text-[var(--g-muted-ink)]">
+                        Clearing the end time or choosing a future time will make this visible again when you save.
+                      </p>
+                    )}
                   </div>
                   <label className="flex min-h-12 cursor-pointer items-center gap-2 text-[13px] font-medium text-[var(--g-ink)]">
                     <input type="checkbox" checked={draft.pinned} onChange={(e) => update("pinned", e.target.checked)}
@@ -232,15 +292,20 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
               </fieldset>
               <div className="flex flex-wrap items-center gap-2 border-t border-black/5 px-5 py-4 sm:px-6">
                 <button type="submit" disabled={locked || Boolean(record && !dirty)} className={cn(record && !dirty ? btn.light : btn.lime, btn.sm)}>
-                  Save draft
+                  {isDraft ? "Save draft" : "Save changes"}
                 </button>
-                {record && (
+                {editingDetails && (
+                  <button type="button" disabled={locked} onClick={cancelEditing} className={cn(btn.light, btn.sm)}>
+                    Cancel editing
+                  </button>
+                )}
+                {record?.status === "draft" && (
                   <button type="button" disabled={locked || dirty || !record.body.trim()} onClick={review} className={cn(btn.lime, btn.sm)}>
                     <Send aria-hidden="true" className="h-4 w-4" /> Review & publish
                   </button>
                 )}
                 {!record && <span className="text-[12px] text-[var(--g-muted-ink)]">Save the draft to review the audience and publish.</span>}
-                {record && !dirty && !record.body.trim() && <span className="text-[12px] text-[var(--g-muted-ink)]">Add a message before publishing.</span>}
+                {record?.status === "draft" && !dirty && !record.body.trim() && <span className="text-[12px] text-[var(--g-muted-ink)]">Add a message before publishing.</span>}
               </div>
             </form>
           </Panel>
@@ -267,24 +332,25 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
         </section>
       </div>
 
-      <dialog ref={dialog} aria-labelledby="broadcast-confirm-title" onClose={() => setConfirmation(null)}
+      <dialog ref={dialog} aria-labelledby="broadcast-confirm-title" aria-describedby="broadcast-confirm-copy"
+        onClose={() => setConfirmation(null)}
         onCancel={(event) => { if (locked) event.preventDefault(); }}
         className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md rounded-[24px] bg-[#f7faf9] p-0 text-[#121816] shadow-2xl backdrop:bg-[#0e1110]/55 backdrop:backdrop-blur-sm">
         <div className="p-5 sm:p-6">
           <h2 id="broadcast-confirm-title" className="text-xl font-semibold tracking-tight">
-            {confirmation?.action === "publish" ? "Publish to all users?" : "Archive broadcast?"}
+            {confirmationLabel?.title}
           </h2>
           <p className="mt-2 break-words text-sm font-semibold">{record?.title}</p>
-          <p className="mt-2 text-sm leading-relaxed text-[#414d48]">
-            {confirmation?.action === "publish"
-              ? `${confirmation.audience.toLocaleString("en-US")} registered accounts can see this in their dashboard. New users can see it while it’s active.`
-              : "This will remove the announcement from user dashboards and notification bells. You can still view it in Broadcasts."}
+          <p id="broadcast-confirm-copy" className="mt-2 text-sm leading-relaxed text-[#414d48]">
+            {confirmation && confirmationMessage(confirmation)}
           </p>
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button type="button" autoFocus disabled={locked} onClick={() => dialog.current?.close()} className={cn(btn.light, btn.sm)}>Cancel</button>
-            {confirmation && <button type="button" disabled={locked} onClick={() => act(confirmation.action)} className={cn(btn.lime, btn.sm)}>
-              {confirmation.action === "publish" ? "Publish broadcast" : "Archive broadcast"}
+            {confirmation && <button type="button" disabled={locked} onClick={() => act(confirmation.action)}
+              className={cn(confirmation.action === "delete" ? btn.ink : btn.lime, btn.sm,
+                confirmation.action === "delete" && "bg-[#aa2525] text-white hover:bg-[#891b1b]")}>
+              {confirmationLabel?.button}
             </button>}
           </div>
         </div>
