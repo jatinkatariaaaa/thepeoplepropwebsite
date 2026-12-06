@@ -8,6 +8,15 @@ export const BROADCAST_IMAGE_LIMIT = 3 * 1024 * 1024;
 export const BROADCAST_LIMITS = { title: 100, body: 3000, label: 32, url: 2048, alt: 160 };
 
 export type BroadcastStatus = "draft" | "published" | "archived";
+export const BROADCAST_AUDIENCES = {
+  all: "All registered users",
+  no_paid_purchase: "Signed up, no paid purchase",
+  active_challenge: "Active challenge traders",
+  funded: "Funded traders",
+  affiliates: "Affiliates & partners",
+} as const;
+export type BroadcastAudience = keyof typeof BROADCAST_AUDIENCES;
+export const isBroadcastAudience = (value: string): value is BroadcastAudience => Object.hasOwn(BROADCAST_AUDIENCES, value);
 
 export type BroadcastSummary = {
   id: string;
@@ -17,9 +26,12 @@ export type BroadcastSummary = {
   published_at: string;
 };
 
+export type AnnouncementBanner = { id: string; title: string; summary: string; expires_at: string | null };
+
 export type AnnouncementBell = {
   unread: number;
   items: (BroadcastSummary & { is_read: boolean })[];
+  banner?: AnnouncementBanner | null;
 };
 
 export type BroadcastContent = {
@@ -38,7 +50,23 @@ export type BroadcastDraft = BroadcastContent & {
   status: BroadcastStatus;
   image_path: string | null;
   published_at: string | null;
+  created_by: string | null;
+  audience: BroadcastAudience;
+  starts_at: string | null;
+  show_banner: boolean;
+  coupon_id: string | null;
+  offer_program_key: string | null;
+  offer_account_size: number | null;
 };
+
+export type BroadcastCouponOption = {
+  id: string;
+  code: string;
+  expires_at: string | null;
+  accounts: { programKey: string; accountSize: number; label: string }[];
+};
+
+export type BroadcastStats = { eligible: number; opens: number; clicks: number; purchases: number };
 
 export const announcementDate = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(iso));

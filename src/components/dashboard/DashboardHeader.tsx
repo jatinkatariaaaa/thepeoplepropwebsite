@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, ChevronRight, LifeBuoy, Megaphone, Plus, Search } from "lucide-react";
 import Link from "@/components/IntentLink";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ANNOUNCEMENT_READ_EVENT, ANNOUNCEMENTS_PATH, type AnnouncementBell } from "@/lib/broadcasts";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { DashboardAnnouncementBanner } from "./DashboardAnnouncementBanner";
 import { btn } from "./glass";
 
 const searchTargets = [
@@ -38,6 +39,7 @@ const ago = (iso: string) => {
 
 export function DashboardHeader() {
   const router = useRouter();
+  const pathname = usePathname();
   const [displayName, setDisplayName] = useState("");
   const [initials, setInitials] = useState("");
   const [query, setQuery] = useState("");
@@ -48,6 +50,7 @@ export function DashboardHeader() {
   const [announcementStatus, setAnnouncementStatus] = useState<"loading" | "ready" | "error">("loading");
   const unreadNotes = notes.filter((n) => !n.read_at).length;
   const unread = unreadNotes + announcements.unread;
+  const banner = pathname === "/dashboard" ? announcements.banner : null;
   const searchRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLDivElement>(null);
   const announcementRequest = useRef({ at: 0, generation: 0 });
@@ -154,7 +157,7 @@ export function DashboardHeader() {
     router.push(href);
   };
 
-  return (
+  return (<>
     <header className="relative mt-16 flex w-full items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:mt-0 lg:px-8 lg:pt-7">
       {/* Greeting */}
       <div className="flex min-w-0 items-center gap-3">
@@ -300,5 +303,12 @@ export function DashboardHeader() {
         </Link>
       </div>
     </header>
-  );
+    {banner && (
+      <DashboardAnnouncementBanner
+        key={`${banner.id}:${banner.expires_at ?? ""}`}
+        campaign={banner}
+        onDismissed={() => { void loadAnnouncements(true); }}
+      />
+    )}
+  </>);
 }
