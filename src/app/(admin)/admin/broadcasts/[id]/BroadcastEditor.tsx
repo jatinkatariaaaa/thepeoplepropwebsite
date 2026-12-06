@@ -9,9 +9,11 @@ import { BroadcastMessage } from "@/components/dashboard/BroadcastMessage";
 import { Chip, PageTitle, Panel, PanelHead, btn, field, fieldLabel, segment } from "@/components/dashboard/glass";
 import {
   BROADCASTS_PATH, BROADCAST_ADMIN_HEADER, BROADCAST_IMAGE_LIMIT, BROADCAST_IMAGE_TYPES, BROADCAST_LIMITS,
-  type BroadcastDraft,
+  type BroadcastCouponOption, type BroadcastDraft, type BroadcastStats,
 } from "@/lib/broadcasts";
 import { cn } from "@/lib/utils";
+import { audienceLabels, campaignTimeInput, campaignTimeIso, formatCampaignTime, isCampaignScheduled } from "../campaign-presentation";
+import { CampaignFields } from "./CampaignFields";
 
 type Action = "publish" | "archive" | "duplicate" | "delete";
 type Confirmation = { action: "publish"; audience: number } | { action: "archive" | "delete" };
@@ -24,14 +26,15 @@ const actionSuccess = {
 };
 
 const confirmationLabels = {
-  publish: { title: "Publish to all users?", button: "Publish broadcast" },
+  publish: { title: "Publish broadcast?", button: "Publish broadcast" },
   archive: { title: "Archive broadcast?", button: "Archive broadcast" },
   delete: { title: "Delete broadcast?", button: "Delete broadcast" },
 };
 
-function confirmationMessage(confirmation: Confirmation) {
+function confirmationMessage(confirmation: Confirmation, record: BroadcastDraft | null, scheduled: boolean) {
   if (confirmation.action === "publish") {
-    return `${confirmation.audience.toLocaleString("en-US")} registered accounts can see this in their dashboard. New users can see it while it’s active.`;
+    const audience = `${confirmation.audience.toLocaleString("en-IN")} accounts match this audience now. Eligibility is checked when users open their dashboards.`;
+    return scheduled && record?.starts_at ? `The broadcast starts ${formatCampaignTime(record.starts_at)}. ${audience}` : audience;
   }
   if (confirmation.action === "archive") {
     return "This will remove the announcement from user dashboards and notification bells. You can still view it in Broadcasts.";
@@ -45,9 +48,37 @@ const getFields = (record: BroadcastDraft | null) => ({
   cta_label: record?.cta_label ?? "",
   cta_url: record?.cta_url ?? "",
   image_alt: record?.image_alt ?? "",
-  expires_at: record?.expires_at ? new Date(record.expires_at).toISOString().slice(0, 16) : "",
+  audience: record?.audience ?? "all",
+  starts_at: campaignTimeInput(record?.starts_at ?? null),
+  expires_at: campaignTimeInput(record?.expires_at ?? null),
+  show_banner: record?.show_banner ?? false,
+  coupon_id: record?.coupon_id ?? null,
+  offer_program_key: record?.offer_program_key ?? null,
+  offer_account_size: record?.offer_account_size ?? null,
   pinned: record?.pinned ?? false,
 });
+
+function CampaignPerformance({ stats }: { stats: BroadcastStats }) {
+  const metrics = [
+    ["Eligible now", stats.eligible],
+    ["Unique opens", stats.opens],
+    ["Button clicks", stats.clicks],
+    ["Confirmed purchases", stats.purchases],
+  ] as const;
+  return (
+    <Panel className="mt-6">
+      <PanelHead title="Campaign performance" />
+      <dl className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
+        {metrics.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-[12px] font-medium text-[var(--g-muted-ink)]">{label}</dt>
+            <dd className="g-num mt-1 break-words text-2xl font-semibold text-[var(--g-ink)]">{value.toLocaleString("en-IN")}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
+  );
+}
 
 async function requestBroadcast<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -56,7 +87,16 @@ async function requestBroadcast<T>(url: string, init?: RequestInit): Promise<T> 
   return data as T;
 }
 
-export function BroadcastEditor({ record, imageUrl, expired = false }: { record: BroadcastDraft | null; imageUrl: string | null; expired?: boolean }) {
+type BroadcastEditorProps = {
+  record: BroadcastDraft | null;
+  imageUrl: string | null;
+  couponOptions: BroadcastCouponOption[];
+  canPublish: boolean;
+  stats?: BroadcastStats;
+  expired?: boolean;
+};
+
+export function BroadcastEditor({ record, imageUrl, couponOptions, canPublish, stats, expired = false }: BroadcastEditorProps) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => getFields(record));
   const [dirty, setDirty] = useState(false);
@@ -85,9 +125,13 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
     if (confirmation && !dialog.current?.open) dialog.current?.showModal();
   }, [confirmation]);
 
-  function update<K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) {
-    setDraft((fields) => ({ ...fields, [key]: value }));
+  function updateFields(updated: Partial<typeof draft>) {
+    setDraft((fields) => ({ ...fields, ...updated }));
     setDirty(true);
+  }
+
+  function update<K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) {
+    updateFields({ [key]: value });
   }
 
   function attach(file: File | undefined) {
@@ -128,8 +172,10 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
     event.preventDefault();
     if (locked) return;
     const data = new FormData();
-    for (const [key, value] of Object.entries(draft)) data.set(key, String(value));
-    if (draft.expires_at) data.set("expires_at", `${draft.expires_at}:00Z`);
+    for (const [key, value] of Object.entries(draft)) data.set(key, String(value ?? ""));
+    data.set("starts_at", campaignTimeIso(draft.starts_at, record?.starts_at));
+    data.set("expires_at", campaignTimeIso(draft.expires_at, record?.expires_at));
+    if (draft.coupon_id) data.set("cta_url", "");
     if (record) data.set("revision", String(record.revision));
     if (attachment) data.set("image", attachment.file);
     if (removeImage) data.set("remove_image", "true");
@@ -147,7 +193,7 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
   }
 
   function review() {
-    if (record?.status !== "draft" || dirty || locked) return;
+    if (!canPublish || record?.status !== "draft" || dirty || locked) return;
     void perform(async () => {
       const result = await requestBroadcast<{ audience: number; revision: number }>(api, { cache: "no-store" });
       if (result.revision !== record.revision) throw new Error("This draft has changed. Reopen it to review the latest version.");
@@ -161,7 +207,7 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
   }
 
   function act(action: Action) {
-    if (!record || locked) return;
+    if (!canPublish || !record || locked) return;
     void perform(async () => {
       const result = await requestBroadcast<{ id: string }>(api, {
         method: "POST",
@@ -169,7 +215,7 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
         body: JSON.stringify({ action, revision: record.revision }),
       });
       dialog.current?.close();
-      toast.success(actionSuccess[action]);
+      toast.success(action === "publish" && isCampaignScheduled(record.starts_at) ? "Broadcast scheduled" : actionSuccess[action]);
       navigate(() => {
         if (action === "delete") router.replace(BROADCASTS_PATH);
         else if (action === "duplicate") router.push(`${BROADCASTS_PATH}/${result.id}`);
@@ -178,8 +224,15 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
     });
   }
 
-  const status = record?.status === "archived" ? "Archived" : isDraft ? "Draft" : expired ? "Expired" : "Published";
-  const confirmationLabel = confirmation && confirmationLabels[confirmation.action];
+  const scheduled = isCampaignScheduled(record?.starts_at ?? null);
+  const status = record?.status === "archived" ? "Archived" : isDraft ? "Draft" : expired ? "Expired" : scheduled ? "Scheduled" : "Published";
+  const confirmationLabel = confirmation?.action === "publish" && scheduled
+    ? { title: "Schedule broadcast?", button: "Schedule broadcast" }
+    : confirmation && confirmationLabels[confirmation.action];
+  const savedCoupon = couponOptions.find((option) => option.id === record?.coupon_id);
+  const savedAccount = savedCoupon?.accounts.find((account) =>
+    account.programKey === record?.offer_program_key && account.accountSize === record?.offer_account_size
+  );
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -187,11 +240,11 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All broadcasts
       </Link>
       <PageTitle lead={editing ? (record ? "Edit broadcast" : "New broadcast") : "Broadcast details"}
-        lede={isDraft ? "Preview how your announcement will look before publishing to all registered users."
+        lede={isDraft ? "Choose an audience, set the timing and preview the announcement."
           : editingDetails && status === "Published" ? "Saving will update the announcement on user dashboards." : undefined}>
         <Chip tone={status === "Published" ? "emerald" : "neutral"}>{status}</Chip>
         {dirty && <span className="text-[12px] font-medium text-[var(--g-muted-ink)]">Unsaved changes</span>}
-        {record && !editing && (
+        {canPublish && record && !editing && (
           <button type="button" disabled={locked} onClick={() => {
             setError("");
             setEditingDetails(true);
@@ -199,17 +252,17 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
             <Pencil aria-hidden="true" className="h-4 w-4" /> Edit broadcast
           </button>
         )}
-        {record && !editingDetails && !dirty && (
+        {canPublish && record && !editingDetails && !dirty && (
           <button type="button" onClick={() => act("duplicate")} disabled={locked} className={cn(btn.light, btn.sm)}>
             <Copy aria-hidden="true" className="h-4 w-4" /> Duplicate as draft
           </button>
         )}
-        {record?.status === "published" && !editingDetails && (
+        {canPublish && record?.status === "published" && !editingDetails && (
           <button type="button" disabled={locked} onClick={() => confirm("archive")} className={cn(btn.light, btn.sm)}>
             <Archive aria-hidden="true" className="h-4 w-4" /> Archive
           </button>
         )}
-        {record && !editingDetails && (
+        {canPublish && record && !editingDetails && (
           <button type="button" disabled={locked} onClick={() => confirm("delete")}
             className={cn(btn.light, btn.sm, "text-[#aa2525] hover:text-[#791717]")}>
             <Trash2 aria-hidden="true" className="h-4 w-4" /> Delete broadcast
@@ -261,34 +314,25 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
                     </div>
                   )}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <CampaignFields value={draft} couponOptions={couponOptions} update={updateFields}
+                  expired={record?.status === "published" && expired} />
+                <div className={cn("grid gap-3", !draft.coupon_id && "sm:grid-cols-2")}>
                   <div>
-                    <label htmlFor="broadcast-label" className={fieldLabel}>Button text <span className="font-normal">(optional)</span></label>
+                    <label htmlFor="broadcast-label" className={fieldLabel}>Button text {!draft.coupon_id && <span className="font-normal">(optional)</span>}</label>
                     <input id="broadcast-label" value={draft.cta_label} onChange={(e) => update("cta_label", e.target.value)}
-                      required={Boolean(draft.cta_url)} maxLength={BROADCAST_LIMITS.label} className={field()} placeholder="Explore challenges" />
+                      required={Boolean(draft.coupon_id || draft.cta_url)} maxLength={BROADCAST_LIMITS.label} className={field()}
+                      placeholder={draft.coupon_id ? "Claim offer" : "Explore challenges"} />
                   </div>
-                  <div>
+                  {!draft.coupon_id && <div>
                     <label htmlFor="broadcast-url" className={fieldLabel}>Button link</label>
                     <input id="broadcast-url" value={draft.cta_url} onChange={(e) => update("cta_url", e.target.value)}
                       required={Boolean(draft.cta_label)} maxLength={BROADCAST_LIMITS.url} className={field()} placeholder="/dashboard/new-challenge" />
-                  </div>
+                  </div>}
                 </div>
-                <div className="grid items-end gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="broadcast-expiry" className={fieldLabel}>End time (UTC) <span className="font-normal">(optional)</span></label>
-                    <input id="broadcast-expiry" type="datetime-local" value={draft.expires_at}
-                      onChange={(e) => update("expires_at", e.target.value)} className={cn(field(), "min-w-0 max-w-full")} />
-                    {record?.status === "published" && expired && (
-                      <p className="mt-2 text-[12px] text-[var(--g-muted-ink)]">
-                        Clearing the end time or choosing a future time will make this visible again when you save.
-                      </p>
-                    )}
-                  </div>
-                  <label className="flex min-h-12 cursor-pointer items-center gap-2 text-[13px] font-medium text-[var(--g-ink)]">
-                    <input type="checkbox" checked={draft.pinned} onChange={(e) => update("pinned", e.target.checked)}
-                      className="h-4 w-4 accent-[#1d6656]" /> Pin to top of Announcements
-                  </label>
-                </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] font-medium text-[var(--g-ink)]">
+                  <input type="checkbox" checked={draft.pinned} onChange={(e) => update("pinned", e.target.checked)}
+                    className="h-4 w-4 accent-[#1d6656]" /> Pin to top of Announcements
+                </label>
               </fieldset>
               <div className="flex flex-wrap items-center gap-2 border-t border-black/5 px-5 py-4 sm:px-6">
                 <button type="submit" disabled={locked || Boolean(record && !dirty)} className={cn(record && !dirty ? btn.light : btn.lime, btn.sm)}>
@@ -299,13 +343,14 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
                     Cancel editing
                   </button>
                 )}
-                {record?.status === "draft" && (
+                {canPublish && record?.status === "draft" && (
                   <button type="button" disabled={locked || dirty || !record.body.trim()} onClick={review} className={cn(btn.lime, btn.sm)}>
                     <Send aria-hidden="true" className="h-4 w-4" /> Review & publish
                   </button>
                 )}
-                {!record && <span className="text-[12px] text-[var(--g-muted-ink)]">Save the draft to review the audience and publish.</span>}
-                {record?.status === "draft" && !dirty && !record.body.trim() && <span className="text-[12px] text-[var(--g-muted-ink)]">Add a message before publishing.</span>}
+                {canPublish && !record && <span className="text-[12px] text-[var(--g-muted-ink)]">Save the draft to review the audience and publish.</span>}
+                {!canPublish && <span className="text-[12px] text-[var(--g-muted-ink)]">A Super Admin can review and publish saved drafts.</span>}
+                {canPublish && record?.status === "draft" && !dirty && !record.body.trim() && <span className="text-[12px] text-[var(--g-muted-ink)]">Add a message before publishing.</span>}
               </div>
             </form>
           </Panel>
@@ -325,12 +370,30 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
             </div>
           )}
           <div className={cn("w-full", editing && preview === "mobile" && "mx-auto max-w-[365px]")}>
-            <BroadcastMessage content={editing ? draft : record!} imageUrl={visibleImage} publishedAt={record?.published_at} preview />
+            <BroadcastMessage content={draft} imageUrl={visibleImage} publishedAt={record?.published_at}
+              hasCouponOffer={Boolean(draft.coupon_id)} preview />
             {hasImage && !visibleImage && <p className="mt-2 text-sm text-[var(--g-muted-ink)]">The image is temporarily unavailable. Refresh to retry.</p>}
-            {!editing && draft.expires_at && <p className="mt-3 text-[13px] text-[var(--g-muted-ink)]">End time {draft.expires_at.replace("T", " ")} UTC</p>}
           </div>
         </section>
       </div>
+      {!editing && record && (
+        <Panel className="mt-6 max-w-3xl">
+          <PanelHead title="Campaign settings" />
+          <dl className="grid gap-4 p-5 text-[13px] sm:grid-cols-2">
+            <div><dt className="text-[var(--g-muted-ink)]">Audience</dt><dd className="font-semibold">{audienceLabels[record.audience]}</dd></div>
+            <div><dt className="text-[var(--g-muted-ink)]">Dashboard banner</dt><dd className="font-semibold">{record.show_banner ? "On" : "Off"}</dd></div>
+            <div><dt className="text-[var(--g-muted-ink)]">Start time</dt><dd className="font-semibold">{record.starts_at ? formatCampaignTime(record.starts_at) : "When published"}</dd></div>
+            <div><dt className="text-[var(--g-muted-ink)]">End time</dt><dd className="font-semibold">{record.expires_at ? formatCampaignTime(record.expires_at) : "No end time"}</dd></div>
+            {record.coupon_id && (
+              <div className="sm:col-span-2">
+                <dt className="text-[var(--g-muted-ink)]">Checkout coupon</dt>
+                <dd className="font-semibold">{savedCoupon?.code ?? "Saved coupon unavailable"}{savedAccount ? ` · ${savedAccount.label}` : ""}</dd>
+              </div>
+            )}
+          </dl>
+        </Panel>
+      )}
+      {stats && !editingDetails && <div className="max-w-3xl"><CampaignPerformance stats={stats} /></div>}
 
       <dialog ref={dialog} aria-labelledby="broadcast-confirm-title" aria-describedby="broadcast-confirm-copy"
         onClose={() => setConfirmation(null)}
@@ -342,7 +405,7 @@ export function BroadcastEditor({ record, imageUrl, expired = false }: { record:
           </h2>
           <p className="mt-2 break-words text-sm font-semibold">{record?.title}</p>
           <p id="broadcast-confirm-copy" className="mt-2 text-sm leading-relaxed text-[#414d48]">
-            {confirmation && confirmationMessage(confirmation)}
+            {confirmation && confirmationMessage(confirmation, record, scheduled)}
           </p>
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-2">

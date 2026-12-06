@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getSessionUser } from "@/lib/api-auth";
+import { isUuid } from "@/lib/certificates/types";
 import { CheckoutError, createInvoice, newOrderId, quoteOrder, redeemCoupon, siteUrl } from "@/lib/checkout";
 import { provisionNextPhase, provisionTradingAccountForPurchase } from "@/lib/account-provisioning";
 
@@ -52,6 +53,23 @@ export async function POST(request: Request) {
       .select()
       .single();
     if (purchaseError) throw purchaseError;
+
+    const campaignId: unknown = body.campaignId;
+    if (quote.dueToday > 0 && typeof campaignId === "string" && isUuid(campaignId)) {
+      // Attribution is optional metadata. The database validates the click and purchase together.
+      after(async () => {
+        try {
+          const { error } = await supabaseAdmin.rpc("record_broadcast_purchase_attribution", {
+            p_broadcast_id: campaignId,
+            p_user_id: user.id,
+            p_purchase_id: purchase.id,
+          });
+          if (error) console.error("Broadcast purchase attribution failed:", error.message);
+        } catch (error) {
+          console.error("Broadcast purchase attribution failed:", error);
+        }
+      });
+    }
 
     // Fully discounted orders have nothing to pay: issue the account now.
     if (quote.dueToday <= 0) {

@@ -11,6 +11,7 @@ import { PERKS, isProgramKey, programDetails } from "@/data/catalogue";
 import { useHydratedPrograms } from "@/hooks/useHydratedPrograms";
 import { buildQuote, type CouponInfo } from "@/lib/pricing";
 import { couponAccountMismatch, couponAppliesToAccount } from "@/lib/coupon-eligibility";
+import type { CampaignCheckout } from "@/lib/broadcast-checkout";
 import { Panel, SectionTitle, btn, field, fieldLabel } from "./glass";
 
 type PlatformOption = { id: string; name: string; extra_fee_pct?: number | null };
@@ -34,13 +35,13 @@ const card = (selected: boolean) =>
 
 const skeleton = "w-full animate-pulse rounded-[18px] bg-white/55 ring-1 ring-black/[0.05]";
 
-export function NewChallengeForm() {
+export function NewChallengeForm({ campaign = null }: { campaign?: CampaignCheckout | null }) {
   const router = useRouter();
   const params = useSearchParams();
   const { programs: livePrograms, isLoading } = useHydratedPrograms();
 
-  const initialProgram = params.get("program");
-  const initialSize = Number(params.get("size"));
+  const initialProgram = campaign?.programKey ?? params.get("program");
+  const initialSize = campaign?.accountSize ?? Number(params.get("size"));
   const [programKey, setProgramKey] = useState<ProgramKey>(initialProgram && isProgramKey(initialProgram) ? initialProgram : programs[0].key);
   const [size, setSize] = useState<AccountSize>((ALL_SIZES as number[]).includes(initialSize) ? (initialSize as AccountSize) : 25_000);
   const [selected, setSelected] = useState<AddOnKey[]>([]);
@@ -48,8 +49,8 @@ export function NewChallengeForm() {
   const [platform, setPlatform] = useState("");
   const [agreed, setAgreed] = useState(false);
 
-  const [promoInput, setPromoInput] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(null);
+  const [promoInput, setPromoInput] = useState(campaign?.coupon?.code ?? "");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(campaign?.coupon ?? null);
   const [promoError, setPromoError] = useState("");
   const [promoBusy, setPromoBusy] = useState(false);
 
@@ -134,6 +135,7 @@ export function NewChallengeForm() {
           addOns: selected,
           platform,
           promoCode: coupon?.code ?? null,
+          ...(campaign?.id ? { campaignId: campaign.id } : {}),
           fullName: `${info.firstName} ${info.lastName}`.trim(),
           country: info.country,
           address: info.address,

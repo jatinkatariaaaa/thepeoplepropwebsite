@@ -1,19 +1,21 @@
 import { ArrowUpRight, Pin } from "lucide-react";
-import Link from "@/components/IntentLink";
 import { Chip, btn } from "./glass";
 import { announcementDate, validBroadcastLink, type BroadcastContent } from "@/lib/broadcasts";
 import { cn } from "@/lib/utils";
 
 export function BroadcastMessage({
-  content, imageUrl, publishedAt, preview = false,
+  content, imageUrl, publishedAt, preview = false, clickAction, hasCouponOffer = false,
 }: {
   content: BroadcastContent;
   imageUrl: string | null;
   publishedAt?: string | null;
   preview?: boolean;
+  clickAction?: string;
+  hasCouponOffer?: boolean;
 }) {
-  const hasButton = Boolean(content.cta_label && content.cta_url && validBroadcastLink(content.cta_url));
-  const ctaStyle = cn(btn.lime, "mt-6 inline-flex max-w-full justify-center text-center");
+  const hasButton = Boolean(content.cta_label && (hasCouponOffer || (content.cta_url && validBroadcastLink(content.cta_url))));
+  const ctaStyle = cn(btn.lime, "inline-flex max-w-full justify-center text-center");
+  const label = <>{content.cta_label}<ArrowUpRight aria-hidden="true" className="h-4 w-4" /></>;
   return (
     <article className="g-glass-light g-hair g-hair-ink min-w-0 overflow-hidden rounded-[24px]">
       <div className="border-b border-black/5 px-5 pt-5 pb-4 sm:px-7 sm:pt-6">
@@ -38,11 +40,11 @@ export function BroadcastMessage({
           {content.body || "Your message will appear here."}
         </p>
         {hasButton && (preview ? (
-          <span className={ctaStyle}>{content.cta_label}<ArrowUpRight aria-hidden="true" className="h-4 w-4" /></span>
-        ) : (
-          <Link href={content.cta_url!} prefetch={false} className={ctaStyle}>
-            {content.cta_label}<ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-          </Link>
+          <span className={cn(ctaStyle, "mt-6")}>{label}</span>
+        ) : clickAction && (
+          <form action={clickAction} method="post" className="mt-6">
+            <button type="submit" className={ctaStyle}>{label}</button>
+          </form>
         ))}
       </div>
     </article>

@@ -5,16 +5,16 @@ import { Chip, Empty, PageTitle, Panel } from "@/components/dashboard/glass";
 import { ANNOUNCEMENTS_PATH, announcementDate, broadcastPage, type BroadcastSummary } from "@/lib/broadcasts";
 import { announcementReader } from "@/lib/broadcasts-server";
 
-type FeedItem = BroadcastSummary & { broadcast_reads: { read_at: string }[] };
+type FeedItem = Omit<BroadcastSummary, "published_at"> & { visible_at: string; broadcast_reads: { read_at: string }[] };
 const PAGE_SIZE = 15;
 
 export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const reader = await announcementReader();
   const page = broadcastPage((await searchParams).page);
   const from = (page - 1) * PAGE_SIZE;
-  const { data, error } = await reader.from("broadcasts").select("id,title,summary,pinned,published_at,broadcast_reads(read_at)")
+  const { data, error } = await reader.from("broadcasts").select("id,title,summary,pinned,visible_at,broadcast_reads(read_at)")
     .order("pinned", { ascending: false })
-    .order("published_at", { ascending: false })
+    .order("visible_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + PAGE_SIZE);
   if (error) throw new Error("Could not load announcements.");
@@ -38,7 +38,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
                     <div className="flex flex-wrap items-center gap-2">
                       {item.pinned && <Chip tone="emerald"><Pin aria-hidden="true" className="h-3 w-3" /> Pinned</Chip>}
                       {unread && <Chip tone="lime">Unread</Chip>}
-                      <time dateTime={item.published_at} className="text-[12px] text-[var(--g-muted-ink)]">{announcementDate(item.published_at)}</time>
+                      <time dateTime={item.visible_at} className="text-[12px] text-[var(--g-muted-ink)]">{announcementDate(item.visible_at)}</time>
                     </div>
                     <h2 className="mt-1 font-semibold tracking-[-0.02em] text-[var(--g-ink)] [overflow-wrap:anywhere]">{item.title}</h2>
                     <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[var(--g-muted-ink)] [overflow-wrap:anywhere]">{item.summary}</p>
