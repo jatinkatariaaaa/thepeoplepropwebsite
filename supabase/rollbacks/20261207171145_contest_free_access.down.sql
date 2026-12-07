@@ -1,4 +1,4 @@
--- Rollback of supabase/migrations/20261207210000_contest_free_access.sql: back to 20 sign-ups and a free $10K
+-- Rollback of supabase/migrations/20261207171145_contest_free_access.sql: back to 20 sign-ups and a free $10K
 -- 3-Step, granted without a Claim click by settle_referral_reward() and the five-minute sweep.
 --
 -- The function bodies below are the ones that were live before the migration (each checked against the live

@@ -20,7 +20,7 @@ import { DEVICE_COOKIE, DEVICE_COOKIE_OPTIONS, isDeviceId, newDeviceId } from "@
 /**
  * Server side of the single referral link. The rules live in the database
  * (supabase/migrations/20261125000000_unified_referral_link.sql; the contest reward
- * since 20261207210000_contest_free_access.sql); this file only moves values between
+ * since 20261207171145_contest_free_access.sql); this file only moves values between
  * cookies, the session and those functions.
  */
 

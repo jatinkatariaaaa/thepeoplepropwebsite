@@ -1,5 +1,5 @@
 -- Run with psql -v ON_ERROR_STOP=1 against a disposable test database with the migrations applied.
--- Covers supabase/migrations/20261207210000_contest_free_access.sql: 10 sign-ups that count unlock the reward,
+-- Covers supabase/migrations/20261207171145_contest_free_access.sql: 10 sign-ups that count unlock the reward,
 -- the free Access order from checkout (no start fee, the listed fee due after passing), one claim per person per
 -- round (first-round 3-Step winners included), review mode, the unlocked notice and the provisioning retry.
 begin;

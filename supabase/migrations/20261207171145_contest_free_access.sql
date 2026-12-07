@@ -15,7 +15,7 @@
 --     the first round can claim this round too, on the sign-ups that count today.
 --
 -- The first round's claims stay in contest_entries as they were; this round's live in contest_claims.
--- Rollback: supabase/rollbacks/20261207210000_contest_free_access.down.sql.
+-- Rollback: supabase/rollbacks/20261207171145_contest_free_access.down.sql.
 
 create table if not exists public.contest_claims (
   id uuid primary key default gen_random_uuid(),
