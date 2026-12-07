@@ -38,8 +38,8 @@ export default async function DashboardLayout({
       .maybeSingle();
     if (error) throw new Error("Could not check your profile. Please try again.");
     if (profile?.signup_details_pending) redirect("/complete-profile");
-    // A contest reward that was granted without its trading account gets it now; the account list
-    // picks it up live. Runs after the page is sent, so the dashboard never waits on the platform.
+    // A contest reward taken at checkout whose trading account couldn't be created then gets it now;
+    // the account list picks it up live. Runs after the page is sent, so the dashboard never waits on the platform.
     after(() => settlePendingReward(userId));
   }
   return (

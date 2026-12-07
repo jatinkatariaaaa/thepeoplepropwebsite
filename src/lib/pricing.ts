@@ -41,6 +41,8 @@ export interface Quote {
   dueToday: number;
   /** Access only: charged after the evaluation is passed */
   dueAfterPass: number;
+  /** Contest reward: the start fee it covers (Access: the upfront fee; other programs: the challenge fee). */
+  waived: number;
 }
 
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -56,6 +58,13 @@ export function buildQuote(input: {
   /** Access: pay `upfrontFee` now and the rest after passing */
   payAfterPass?: boolean;
   upfrontFee?: number | null;
+  /**
+   * Contest reward: the start fee is not charged. For Access that is the upfront fee, and the full
+   * total stays due after passing; for other programs it is the challenge fee itself. Anything else
+   * still due today (a paid $5K reset, paid add-ons on other programs) is left in dueToday, and the
+   * reward checkout refuses such orders.
+   */
+  startFeeWaived?: boolean;
 }): Quote {
   const { programKey, size, base } = input;
   const coupon = input.coupon ?? null;
@@ -85,7 +94,10 @@ export function buildQuote(input: {
   const total = money(Math.max(0, gross - discount));
 
   const upfront = input.payAfterPass ? Math.max(0, Number(input.upfrontFee ?? 0)) : 0;
-  const dueToday = input.payAfterPass ? money(Math.min(upfront + paidResetFee, total)) : total;
+  const waived = input.startFeeWaived ? money(Math.min(input.payAfterPass ? upfront : base, total)) : 0;
+  const dueToday = input.payAfterPass
+    ? money(Math.min((input.startFeeWaived ? 0 : upfront) + paidResetFee, total))
+    : money(Math.max(0, total - waived));
   const dueAfterPass = input.payAfterPass ? total : 0;
 
   return {
@@ -102,5 +114,6 @@ export function buildQuote(input: {
     total,
     dueToday,
     dueAfterPass,
+    waived,
   };
 }

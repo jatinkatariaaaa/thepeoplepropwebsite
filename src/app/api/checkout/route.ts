@@ -1,15 +1,19 @@
 import { after, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getSessionUser } from "@/lib/api-auth";
 import { isUuid } from "@/lib/certificates/types";
 import { CheckoutError, createInvoice, newOrderId, quoteOrder, redeemCoupon, siteUrl } from "@/lib/checkout";
 import { provisionNextPhase, provisionTradingAccountForPurchase } from "@/lib/account-provisioning";
+import { getReferralTerms, redeemReferralReward, REWARD_REFUSAL } from "@/lib/referrals";
+import { DEVICE_COOKIE, readSignal, recordAccountSignal } from "@/lib/network-signal";
 
 /**
  * Checkout. The browser sends what the trader chose; the amount is always
- * worked out here from Supabase. Two kinds of order:
+ * worked out here from Supabase. Three kinds of order:
  *   - a new account (default)
  *   - { kind: "activation", accountId }: the fee for a passed Access account
+ *   - { reward: "contest" }: the referral contest's free account
  */
 export async function POST(request: Request) {
   try {
@@ -18,6 +22,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     if (body.kind === "activation") return await activation(user, body);
+    if (body.reward === "contest") return await contestReward(request, user, body);
 
     const { quote, program, platformName } = await quoteOrder({
       programKey: String(body.programKey || ""),
@@ -93,6 +98,60 @@ export async function POST(request: Request) {
     console.error("Checkout error:", err);
     return NextResponse.json({ error: (err as Error).message || "Checkout failed." }, { status: 500 });
   }
+}
+
+type RewardBody = { accountSize?: unknown; addOns?: unknown; platform?: unknown; fullName?: unknown; country?: unknown; address?: unknown };
+
+/**
+ * The referral contest's free account: the reward program at the size the trader picks, nothing to
+ * pay today and no promo code. On Access the start fee is waived and the account fee is due after
+ * passing, as on any Access account. The database decides whether this trader may take it and
+ * records it once per person, in the same transaction as the $0 order.
+ */
+async function contestReward(request: Request, user: { id: string; email?: string }, body: RewardBody) {
+  const terms = await getReferralTerms();
+  const { quote, platformName } = await quoteOrder({
+    programKey: terms.program,
+    accountSize: Number(body.accountSize),
+    addOns: Array.isArray(body.addOns) ? body.addOns.map(String) : [],
+    platform: typeof body.platform === "string" ? body.platform : null,
+    startFeeWaived: true,
+  });
+  if (quote.dueToday > 0) throw new CheckoutError("The free account can't include anything paid today. Remove the paid extras to continue.");
+
+  // as on the Claim button: note this connection first, so sign-ups made from it don't count
+  await recordAccountSignal(user.id, readSignal(request.headers, (await cookies()).get(DEVICE_COOKIE)?.value));
+
+  const redeemed = await redeemReferralReward(user.id, {
+    size: quote.size,
+    addOns: quote.addOnKeys,
+    activationFee: quote.dueAfterPass > 0 ? quote.dueAfterPass : null,
+    platform: platformName,
+    fullName: String(body.fullName || "").trim().slice(0, 160) || user.email || "Trader",
+    country: String(body.country || "").slice(0, 80) || null,
+    address: String(body.address || "").slice(0, 300) || null,
+  });
+  if (!redeemed.ok) throw new CheckoutError(REWARD_REFUSAL[redeemed.reason], redeemed.reason === "error" ? 500 : redeemed.reason === "size" ? 400 : 403);
+
+  // The order is taken. If the platform can't create the account now, the next dashboard visit does.
+  const provisioning = await provisionTradingAccountForPurchase({
+    id: redeemed.purchaseId,
+    user_id: user.id,
+    email: user.email ?? null,
+    program_key: quote.programKey,
+    account_size: quote.size,
+    addons: quote.addOnKeys,
+  }).catch((err) => {
+    console.error("Contest reward account could not be created yet:", err);
+    return null;
+  });
+  return NextResponse.json({
+    success: true,
+    orderId: redeemed.orderId,
+    account: provisioning?.account ?? null,
+    invoice_url: `${siteUrl()}/dashboard/contest`,
+    message: provisioning?.account ? "Your free account is ready." : "Your free account is reserved and being set up.",
+  });
 }
 
 /** Access: the trader has passed and now pays the account fee to receive the funded account. */

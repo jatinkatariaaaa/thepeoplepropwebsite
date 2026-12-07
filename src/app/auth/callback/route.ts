@@ -1,8 +1,8 @@
-import { NextResponse, after } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { activePartnerLink, partnerCookie, readVisit } from '@/lib/partner-referral';
-import { forgetReferralCookies, settlePendingReward, settleReferralCookie } from '@/lib/referrals';
+import { forgetReferralCookies, settleReferralCookie } from '@/lib/referrals';
 import { DEVICE_COOKIE, DEVICE_COOKIE_OPTIONS, isDeviceId, newDeviceId, readSignal, recordAccountSignal } from '@/lib/network-signal';
 
 export async function GET(request: Request) {
@@ -50,11 +50,10 @@ export async function GET(request: Request) {
       // First touch wins: partner links never replace an earlier referral link, so a live partner visit
       // in the cookies came first and /auth/partner-referral decides this account instead.
       if (data?.session?.user) {
-        let referrer: string | null = null;
         try {
           const visit = readVisit(cookieStore.get(partnerCookie)?.value);
           if (visit && (await activePartnerLink(visit.code))) forgetReferralCookies(cookieStore);
-          else referrer = await settleReferralCookie(data.session.user.id, cookieStore);
+          else await settleReferralCookie(data.session.user.id, cookieStore);
         } catch (e) {
           console.error('Referral recording error:', e);
         }
@@ -67,9 +66,6 @@ export async function GET(request: Request) {
           cookieStore.set(DEVICE_COOKIE, device, DEVICE_COOKIE_OPTIONS);
         }
         await recordAccountSignal(data.session.user.id, readSignal(request.headers, device));
-        // This sign-up may be the one that takes the referrer to the contest target: their free account
-        // is granted and created now, after this response, with no claim to press.
-        if (referrer) after(() => settlePendingReward(referrer));
       }
       if (cookieStore.has(partnerCookie)) {
         // The session has already been exchanged. A transient error on the next

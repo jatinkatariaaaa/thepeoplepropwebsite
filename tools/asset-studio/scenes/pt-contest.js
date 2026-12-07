@@ -1,5 +1,5 @@
-// PHOTOREAL — the contest hero: twenty glass tokens in a ring on the showroom floor,
-// one for each friend, around a lime glass card that reads "10K", the reward.
+// PHOTOREAL — the contest hero: ten glass tokens in a ring on the showroom floor,
+// one for each friend, around a lime glass card that reads "100K", the reward.
 //
 //   ?scene=pt-contest&variant=hero|mobile&spp=700&tiles=10&scale=1
 import * as THREE from "three";
@@ -16,24 +16,24 @@ const MINT = () => M.glass("#cfeee4", 6);
 const LIME = () => M.glass("#b9e82c", 1.8);
 
 /** One friend: a glass token with a chrome rim. */
-function token(mat) {
+function token(mat, r = 0.44) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 72), mat);
-  body.position.y = 0.1;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.22, 72), mat);
+  body.position.y = 0.11;
   g.add(body);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.026, 16, 120), M.chrome(0.05));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.028, 16, 120), M.chrome(0.05));
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.2;
+  rim.position.y = 0.22;
   g.add(rim);
   return g;
 }
 
-/** The reward: a lime glass card with a chrome TPP mark and "10K". */
+/** The reward: a lime glass card with a chrome TPP mark and "100K". */
 function card(logo) {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new RoundedBoxGeometry(2.4, 1.5, 0.14, 6, 0.12), LIME()));
-  const label = new THREE.Mesh(text("10K", 0.66, 0.09, 0.028), M.chrome(0.04));
-  label.position.set(0.32, -0.18, 0.1);
+  const label = new THREE.Mesh(text("100K", 0.5, 0.09, 0.028), M.chrome(0.04));
+  label.position.set(0.16, -0.2, 0.1);
   g.add(label);
   const mark = new THREE.Group();
   mark.add(new THREE.Mesh(extrude(logo.white, { depth: 0.05, bevel: 0.016 }), M.chrome(0.05)));
@@ -68,10 +68,10 @@ export default async function ({ log, variant = "hero", spp = "700", scale = "1"
       const scene = new THREE.Scene();
       const g = new THREE.Group();
 
-      const R = 2.5;
-      for (let i = 0; i < 20; i++) {
-        const a = (i / 20) * Math.PI * 2;
-        const t = token(i === 15 ? LIME() : i % 3 === 0 ? MINT() : EMERALD());
+      const R = 2.1;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const t = token(i === 7 ? LIME() : i % 3 === 0 ? MINT() : EMERALD());
         t.position.set(Math.cos(a) * R, 0, Math.sin(a) * R);
         g.add(t);
       }

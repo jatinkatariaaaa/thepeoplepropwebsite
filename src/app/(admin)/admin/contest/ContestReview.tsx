@@ -54,13 +54,14 @@ function status(r: BoardRow, target: number): { label: string; tone: Tone } {
   }
   if (r.claim_status === "held") return { label: "Waiting review", tone: "amber" };
   if (r.claim_status === "rejected") return { label: "Declined", tone: "red" };
+  if (r.claim_status === "approved") return { label: "Approved", tone: "lime" };
   if (r.counted >= target) return { label: "Can claim", tone: "lime" };
   return { label: "In progress", tone: "neutral" };
 }
 
 export function ContestReview() {
   const [rows, setRows] = useState<BoardRow[]>([]);
-  const [target, setTarget] = useState(20);
+  const [target, setTarget] = useState(10);
   const [reviewMode, setReviewMode] = useState<"auto" | "always">("auto");
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>("review");
@@ -122,7 +123,7 @@ export function ContestReview() {
     try {
       await api("/api/admin/contest", { method: "PATCH", body: JSON.stringify({ reviewMode: mode }) });
       setReviewMode(mode);
-      toast.success(mode === "always" ? "Every claim now waits for review" : `Claims with ${target} sign-ups that count are approved instantly`);
+      toast.success(mode === "always" ? "Every claim now waits for review" : `Claims with ${target} sign-ups that count go straight to checkout`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save");
     }
@@ -136,7 +137,7 @@ export function ContestReview() {
         lede={`A sign-up counts when it comes from its own device and internet connection: not the referrer's, and not one an earlier sign-up used. ${target} sign-ups that count earn the free account.`}
       >
         <div className={segment.wrap} role="group" aria-label="Claims">
-          <button type="button" className={segment.item(reviewMode === "auto")} onClick={() => void setMode("auto")} title={`A claim with ${target} sign-ups that pass the checks gets its account instantly; sign-ups that fail never count`}>
+          <button type="button" className={segment.item(reviewMode === "auto")} onClick={() => void setMode("auto")} title={`A claim with ${target} sign-ups that pass the checks goes straight to checkout; sign-ups that fail never count`}>
             Auto-approve
           </button>
           <button type="button" className={segment.item(reviewMode === "always")} onClick={() => void setMode("always")} title="Every claim waits for an admin">
@@ -327,7 +328,7 @@ function Review({ row, target, onClose, onChanged }: { row: BoardRow; target: nu
               {row.claimed ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-[13.5px] text-[var(--g-ink)]">
-                    Reward given {when(row.claimed_at)}. Account:{" "}
+                    Reward taken at checkout {when(row.claimed_at)}. Account:{" "}
                     <span className="font-semibold capitalize">{row.reward_account_status || "not created yet"}</span>
                     {row.counted < target ? <span className="text-amber-800"> · only {row.counted} of {target} sign-ups count under the new checks</span> : null}
                   </p>
@@ -361,12 +362,19 @@ function Review({ row, target, onClose, onChanged }: { row: BoardRow; target: nu
                   <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the trader if you decline (optional)" className={cn(field(), "h-10! text-[13.5px]")} />
                   <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={Boolean(busy)} onClick={() => void act("approve", { action: "claim", decision: "approve" })} className={cn(btn.lime, btn.sm)}>
-                      <CheckCircle2 className="h-4 w-4" /> {busy === "approve" ? "Creating account…" : "Approve and create account"}
+                      <CheckCircle2 className="h-4 w-4" /> {busy === "approve" ? "Approving…" : "Approve"}
                     </button>
                     <button type="button" disabled={Boolean(busy)} onClick={() => void act("reject", { action: "claim", decision: "reject", note })} className={cn(btn.light, btn.sm)}>
                       <XCircle className="h-4 w-4 text-red-600" /> Decline
                     </button>
                   </div>
+                </div>
+              ) : row.claim_status === "approved" ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[13.5px] text-[var(--g-ink)]">Approved. The trader takes the free account at checkout from their dashboard.</p>
+                  <button type="button" disabled={Boolean(busy)} onClick={() => void act("reset", { action: "claim", decision: "reset" })} className={cn(btn.light, btn.sm)}>
+                    <RotateCcw className="h-4 w-4" /> Undo approval
+                  </button>
                 </div>
               ) : row.claim_status === "rejected" ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">

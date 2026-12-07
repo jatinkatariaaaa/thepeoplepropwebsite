@@ -32,17 +32,33 @@ export type ReferralSummary = {
   paid: number;
   earnings: { total: number; pending: number; ratePct: number };
   reward: {
+    /** sign-ups that must count */
     target: number;
+    /** the program the reward is taken in (admin setting referral_reward_program) */
     program: string;
+    /** the size checkout opens on; every size of the program can be chosen */
     size: number;
+    /** contest round: one reward per person per round */
+    round: string;
+    /** every claim waits for an admin before checkout */
+    review: boolean;
+    /** Access: the account fee is due after passing */
+    payAfterPass: boolean;
+    /** the start fee the reward waives (Access), null for other programs */
+    upfront: number | null;
+    /** the reward of this round was taken at checkout */
     claimed: boolean;
     claimedAt: string | null;
-    /** a claim waiting for the team ("held"), declined ("rejected") or given ("approved") */
+    /** waiting for the team ("held"), declined ("rejected"), or approved to check out / taken ("approved") */
     status: "held" | "approved" | "rejected" | null;
     requestedAt: string | null;
     note: string | null;
     purchaseId: string | null;
     accountId: string | null;
+    /** the account taken: program, size and the fee due within the activation window after passing */
+    claimedProgram: string | null;
+    claimedSize: number | null;
+    activationFee: number | null;
   };
   referrals: { email: string; joinedAt: string; verified: boolean; counted: boolean; reason: ReferralCheck | null; paid: boolean }[];
 };
@@ -135,6 +151,24 @@ export type BoardRow = {
   reward_account_status: string | null;
 };
 
+/** Checkout opened for the contest reward: the reward program at the reward size, nothing to pay today. */
+export const REWARD_CHECKOUT = "/dashboard/new-challenge?reward=contest";
+
+/** The Claim button: go to checkout, or why not. Nothing is created until the checkout order. */
 export type ClaimResult =
-  | { ok: true; accountId: string | null; provisioned: boolean; message: string }
+  | { ok: true; checkoutUrl: string; message: string }
   | { ok: false; reason: "not_enough" | "already_claimed" | "held" | "rejected" | "error"; verified?: number; target?: number; message: string };
+
+/** Why a trader can or can't take the reward now (public.referral_reward_offer). */
+export type RewardReason = "checkout" | "review" | "held" | "not_enough" | "rejected" | "already_claimed";
+
+/** What the reward checkout offers this trader. */
+export type RewardOffer = {
+  ok: boolean;
+  reason: RewardReason;
+  verified: number;
+  target: number;
+  program: string;
+  size: number;
+  note: string | null;
+};

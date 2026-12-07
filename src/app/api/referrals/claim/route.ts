@@ -6,7 +6,8 @@ import { DEVICE_COOKIE, readSignal, recordAccountSignal } from "@/lib/network-si
 export const dynamic = "force-dynamic";
 
 /**
- * POST /api/referrals/claim — claim the free account once enough sign-ups count.
+ * POST /api/referrals/claim — the Claim button. Once enough sign-ups count it answers with the
+ * reward checkout (200), or holds the claim for review (202); nothing is created here.
  * The claimer's own connection is recorded first, so sign-ups made from it don't count.
  */
 export async function POST(request: Request) {

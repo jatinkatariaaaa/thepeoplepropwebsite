@@ -39,7 +39,7 @@ type Body =
  * POST /api/admin/contest/:userId — decisions on this referrer:
  *   signup         approve / reject / clear one sign-up
  *   signups        the same for all failing (or all) sign-ups
- *   claim          approve (creates the account) / reject / reset a claim
+ *   claim          approve (the trader then takes the account at checkout) / reject / reset a claim
  *   suspend_reward freeze the free account already given (reversible from Trading Accounts)
  */
 export async function POST(request: Request, { params }: Ctx) {
@@ -81,7 +81,7 @@ export async function POST(request: Request, { params }: Ctx) {
     if (body.action === "claim") {
       if (!["approve", "reject", "reset"].includes(body.decision)) return NextResponse.json({ error: "Unknown decision" }, { status: 400 });
       const result = await reviewReferralClaim(userId, admin.user.id, body.decision, body.note);
-      await logAudit({ adminId: admin.user.id, adminEmail: admin.email, action: `contest_claim_${body.decision}`, entityType: "contest_entries", entityId: userId, newValue: { note: body.note ?? null, result }, request });
+      await logAudit({ adminId: admin.user.id, adminEmail: admin.email, action: `contest_claim_${body.decision}`, entityType: "contest_claims", entityId: userId, newValue: { note: body.note ?? null, result }, request });
       return NextResponse.json(result, { status: result.ok ? 200 : 400 });
     }
 

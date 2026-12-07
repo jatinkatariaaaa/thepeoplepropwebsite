@@ -2,15 +2,20 @@ import type { Metadata } from "next";
 import { preload } from "react-dom";
 import { ContestPage } from "@/components/v2/glass/pages/contest-page";
 import { getReferralTerms } from "@/lib/referrals";
+import { programs } from "@/data/programs";
 
 // terms come from admin settings; refresh them every few minutes
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { target } = await getReferralTerms();
+  const { target, program } = await getReferralTerms();
+  const name = programs.find((p) => p.key === program)?.shortLabel ?? program;
   return {
     title: "Referral contest",
-    description: `Invite ${target} friends to The People Prop. When they sign up and confirm their email, claim a free 3-Step challenge.`,
+    description:
+      program === "access"
+        ? `Invite ${target} friends to The People Prop. When they sign up and confirm their email, claim a free ${name} account of any size with no start fee: you pay the account fee only after you pass.`
+        : `Invite ${target} friends to The People Prop. When they sign up and confirm their email, claim a free ${name} challenge.`,
   };
 }
 

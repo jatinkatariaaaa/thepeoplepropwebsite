@@ -47,7 +47,7 @@ const ACCOUNTS: Item[] = [
 const COMMUNITY: Item[] = [
   { to: href("leaderboard"), label: "Leaderboard", note: "Who is leading right now", icon: BarChart3 },
   { to: href("heatmap"), label: "Heatmap", note: "Live market heatmap", icon: Grid3x3 },
-  { to: href("contest"), label: "Contest", note: "Trading competitions", icon: Trophy },
+  { to: href("contest"), label: "Contest", note: "Refer friends, start free", icon: Trophy },
   { to: href("reviews"), label: "Reviews", note: "What traders say about us", icon: Star },
   { to: href("blog"), label: "Blog", note: "Guides and market notes", icon: Newspaper },
   { to: href("tools"), label: "Tools", note: "Position and loss-limit calculators", icon: Calculator },
