@@ -4,13 +4,24 @@ import { createServerClient } from "@supabase/ssr";
 import { authCookieOptions } from "@/lib/auth-cookies";
 import { supabaseAdmin } from "@/lib/supabase";
 import { provisionTradingAccountForPurchase, type PurchaseForProvisioning } from "@/lib/account-provisioning";
-import { LEGACY_REF_COOKIES, REF_COOKIE, isUuid, referralUrl, type ClaimResult, type ReferralSummary } from "@/lib/referral-link";
+import {
+  LEGACY_REF_COOKIES,
+  REF_COOKIE,
+  REWARD_CHECKOUT,
+  isUuid,
+  referralUrl,
+  type ClaimResult,
+  type ReferralSummary,
+  type RewardOffer,
+  type RewardReason,
+} from "@/lib/referral-link";
 import { DEVICE_COOKIE, DEVICE_COOKIE_OPTIONS, isDeviceId, newDeviceId } from "@/lib/network-signal";
 
 /**
  * Server side of the single referral link. The rules live in the database
- * (supabase/migrations/20261125000000_unified_referral_link.sql); this file
- * only moves values between cookies, the session and those functions.
+ * (supabase/migrations/20261125000000_unified_referral_link.sql; the contest reward
+ * since 20261207210000_contest_free_access.sql); this file only moves values between
+ * cookies, the session and those functions.
  */
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
@@ -106,9 +117,9 @@ export function forgetReferralCookies(store: CookieStore) {
 
 export type ReferralTerms = { target: number; program: string; size: number };
 
-/** The campaign terms from admin settings, with the values it launched with as defaults. */
+/** The campaign terms from admin settings, with the current round's values as defaults. */
 export async function getReferralTerms(): Promise<ReferralTerms> {
-  const terms: ReferralTerms = { target: 20, program: "3-step", size: 10000 };
+  const terms: ReferralTerms = { target: 10, program: "access", size: 100000 };
   try {
     const { data } = await supabaseAdmin
       .from("admin_settings")
@@ -132,7 +143,24 @@ export async function getReferralSummary(userId: string): Promise<ReferralSummar
   return { ...(data as Omit<ReferralSummary, "link">), link: referralUrl((data as { code: string }).code) };
 }
 
-/** Claims the free account and creates it on the trading platform. Safe to call again if creation failed. */
+/** What the reward functions in the database answer (private.referral_reward_state and friends). */
+type RewardAnswer = {
+  ok?: boolean;
+  reason?: RewardReason | "size" | "unavailable";
+  verified?: number;
+  target?: number;
+  program?: string;
+  size?: number;
+  note?: string | null;
+  purchaseId?: string | null;
+  orderId?: string | null;
+};
+
+/**
+ * The Claim button. Once enough sign-ups count it sends the trader to checkout, where they pick the
+ * account; nothing is created until they place that order. While every claim is reviewed, it asks
+ * the team instead, and checkout opens once the claim is approved.
+ */
 export async function claimReferralReward(userId: string): Promise<ClaimResult> {
   const { data, error } = await supabaseAdmin.rpc("claim_referral_reward", { p_user: userId });
   if (error) {
@@ -140,61 +168,136 @@ export async function claimReferralReward(userId: string): Promise<ClaimResult> 
     return { ok: false, reason: "error", message: "We couldn't process your claim. Please try again." };
   }
 
-  const result = data as {
-    ok: boolean;
-    reason?: "not_enough" | "already_claimed" | "held" | "rejected";
-    note?: string | null;
-    verified?: number;
-    target?: number;
-    purchaseId?: string;
-  };
-  if (!result.ok && result.reason === "not_enough") {
-    return { ok: false, reason: "not_enough", verified: result.verified, target: result.target, message: `You have ${result.verified} of ${result.target} sign-ups that count.` };
-  }
-  if (!result.ok && result.reason === "held") {
-    return {
-      ok: false,
-      reason: "held",
-      verified: result.verified,
-      target: result.target,
-      message:
-        result.verified !== undefined && result.target !== undefined && result.verified < result.target
-          ? `Your claim is with our team. ${result.verified} of ${result.target} sign-ups count right now.`
-          : "Thanks! Our team is checking your claim. Your free account is created as soon as it is approved.",
-    };
-  }
-  if (!result.ok && result.reason === "rejected") {
-    return { ok: false, reason: "rejected", message: result.note ? `Your claim was declined: ${result.note}` : "Your claim was declined after review. Contact support if you think this is a mistake." };
-  }
+  const result = (data ?? {}) as RewardAnswer;
+  if (result.ok) return { ok: true, checkoutUrl: REWARD_CHECKOUT, message: "Opening checkout…" };
 
-  return ensureRewardAccount(userId, result.ok);
+  const verified = Number(result.verified) || 0;
+  const target = Number(result.target) || 0;
+  switch (result.reason) {
+    case "not_enough":
+      return { ok: false, reason: "not_enough", verified, target, message: `You have ${verified} of ${target} sign-ups that count.` };
+    case "held":
+      return {
+        ok: false,
+        reason: "held",
+        verified,
+        target,
+        message:
+          verified < target
+            ? `Your claim is with our team. ${verified} of ${target} sign-ups count right now.`
+            : "Thanks! Our team is checking your claim. Once it's approved, you choose your free account at checkout.",
+      };
+    case "rejected":
+      return {
+        ok: false,
+        reason: "rejected",
+        message: result.note ? `Your claim was declined: ${result.note}` : "Your claim was declined after review. Contact support if you think this is a mistake.",
+      };
+    case "already_claimed":
+      return { ok: false, reason: "already_claimed", message: "You've already taken this reward." };
+    default:
+      return { ok: false, reason: "error", message: "We couldn't process your claim. Please try again." };
+  }
+}
+
+/** Whether the reward checkout can give this trader the free account now. Writes nothing. */
+export async function getRewardOffer(userId: string): Promise<RewardOffer | null> {
+  const { data, error } = await supabaseAdmin.rpc("referral_reward_offer", { p_user: userId });
+  if (error) {
+    console.error("referral_reward_offer failed:", error.message);
+    return null;
+  }
+  if (!data) return null;
+  const offer = data as RewardAnswer;
+  return {
+    ok: offer.ok === true,
+    reason: (offer.reason as RewardReason | undefined) ?? "not_enough",
+    verified: Number(offer.verified) || 0,
+    target: Number(offer.target) || 0,
+    program: String(offer.program ?? ""),
+    size: Number(offer.size) || 0,
+    note: offer.note ?? null,
+  };
+}
+
+export type RewardRefusal = RewardReason | "size" | "unavailable" | "error";
+
+/** Why the reward order was refused, as the trader reads it. */
+export const REWARD_REFUSAL: Record<RewardRefusal, string> = {
+  checkout: "We couldn't create your free account. Please try again.",
+  not_enough: "Not enough of your sign-ups count yet, so the free account isn't unlocked.",
+  review: "Press Claim on the Contest page first: our team checks each claim before checkout.",
+  held: "Your claim is still with our team. You'll get a notification when it's approved.",
+  rejected: "Your claim was declined. Contact support if you think this is a mistake.",
+  already_claimed: "You've already taken this reward.",
+  size: "That account size isn't offered for this reward.",
+  unavailable: "This reward isn't available right now. Please contact support.",
+  error: "We couldn't create your free account. Please try again.",
+};
+
+export type RewardOrder = {
+  size: number;
+  /** entitlements as checkout priced them (quote.addOnKeys) */
+  addOns: string[];
+  /** pay-after-pass programs (Access): the fee due after passing; null for other programs */
+  activationFee: number | null;
+  platform: string | null;
+  fullName: string;
+  country: string | null;
+  address: string | null;
+};
+
+export type RedeemResult = { ok: true; purchaseId: string; orderId: string } | { ok: false; reason: RewardRefusal };
+
+/**
+ * Takes the reward: in one transaction the database checks the trader may take it, creates the $0
+ * order and closes this round's claim, so it is given once per person however often this runs.
+ */
+export async function redeemReferralReward(userId: string, order: RewardOrder): Promise<RedeemResult> {
+  const { data, error } = await supabaseAdmin.rpc("redeem_referral_reward", {
+    p_user: userId,
+    p_size: order.size,
+    p_addons: order.addOns,
+    p_activation_fee: order.activationFee,
+    p_platform: order.platform,
+    p_full_name: order.fullName,
+    p_country: order.country,
+    p_address: order.address,
+  });
+  if (error) {
+    console.error("redeem_referral_reward failed:", error.message);
+    return { ok: false, reason: "error" };
+  }
+  const result = (data ?? {}) as RewardAnswer;
+  if (result.ok && isUuid(result.purchaseId) && result.orderId) return { ok: true, purchaseId: result.purchaseId, orderId: result.orderId };
+  const reason = result.reason && result.reason in REWARD_REFUSAL && result.reason !== "checkout" ? result.reason : "error";
+  return { ok: false, reason };
 }
 
 export type ClaimDecision = "approve" | "reject" | "reset";
 
 /**
- * Admin decision on a claim: 'approve' gives the free account (and creates it on the trading
- * platform), 'reject' declines it with a note the trader sees, 'reset' lets them claim again.
- * The trader is told either way.
+ * Admin decision on a claim of this round: 'approve' lets the trader take the reward at checkout
+ * (it creates nothing), 'reject' declines it with a note the trader sees, 'reset' lets them claim
+ * again. The trader is told either way.
  */
 export async function reviewReferralClaim(userId: string, adminId: string, decision: ClaimDecision, note?: string | null) {
   const { data, error } = await supabaseAdmin.rpc("review_referral_claim", { p_user: userId, p_admin: adminId, p_decision: decision, p_note: note?.trim() || null });
   if (error) throw new Error(error.message);
   const result = data as { ok: boolean; reason?: string };
   if (!result.ok) {
-    return { ok: false, message: result.reason === "already_claimed" ? "This reward was already given." : "There is no claim to review." };
+    return { ok: false, message: result.reason === "already_claimed" ? "This reward was already taken." : "There is no claim to review." };
   }
 
   if (decision === "approve") {
-    const account = await ensureRewardAccount(userId, true);
     await supabaseAdmin.from("user_notifications").insert({
       user_id: userId,
       type: "contest_reward",
-      title: "Your free account is approved",
-      body: account.ok && account.provisioned ? "Your contest reward account is ready to trade." : "Your contest reward is approved and the account is being set up.",
+      title: "Your contest claim is approved",
+      body: "Open the Contest page and press Claim to choose your free account.",
       link: "/dashboard/contest",
     });
-    return { ok: true, message: account.ok && account.provisioned ? "Approved. The account is created." : account.message };
+    return { ok: true, message: "Approved. The trader chooses the account at checkout." };
   }
   if (decision === "reject") {
     await supabaseAdmin.from("user_notifications").insert({
@@ -210,10 +313,9 @@ export async function reviewReferralClaim(userId: string, adminId: string, decis
 }
 
 /**
- * The contest reward needs no Claim click: once enough sign-ups count, the database grants it here
- * (settle_referral_reward), and a granted reward without its trading account (the platform was
- * unreachable, or a cron sweep granted it) gets the account. Called when a friend signs up (for the
- * referrer), on every dashboard visit and on the Contest page. Returns true when an account was created.
+ * A reward order whose trading account the platform couldn't create at checkout gets it here. This
+ * grants nothing: the reward is only taken at checkout. Called on dashboard visits and by the
+ * Contest page. Returns true when an account was created.
  */
 export async function settlePendingReward(userId: string): Promise<boolean> {
   const { data: purchase, error } = await supabaseAdmin.rpc("settle_referral_reward", { p_user: userId });
@@ -227,37 +329,5 @@ export async function settlePendingReward(userId: string): Promise<boolean> {
   } catch (err) {
     console.error("Pending referral reward could not be provisioned:", err);
     return false;
-  }
-}
-
-/** The reward purchase exists: make sure its trading account does too. */
-async function ensureRewardAccount(userId: string, fresh: boolean): Promise<ClaimResult> {
-  const { data: purchase } = await supabaseAdmin
-    .from("purchases")
-    .select("id, user_id, email, program_key, account_size")
-    .eq("user_id", userId)
-    .eq("payment_method", "referral_reward")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (!purchase) {
-    return { ok: false, reason: "already_claimed", message: "Your reward has already been claimed." };
-  }
-
-  try {
-    const { account, created } = await provisionTradingAccountForPurchase(purchase);
-    if (!fresh && !created) {
-      return { ok: false, reason: "already_claimed", message: "Your reward has already been claimed." };
-    }
-    return { ok: true, accountId: typeof account?.id === "string" ? account.id : null, provisioned: true, message: "Your free account is ready." };
-  } catch (err) {
-    console.error("Referral reward provisioning failed:", err);
-    return {
-      ok: true,
-      accountId: null,
-      provisioned: false,
-      message: "Your reward is reserved. The account is still being set up; try again in a few minutes or contact support.",
-    };
   }
 }

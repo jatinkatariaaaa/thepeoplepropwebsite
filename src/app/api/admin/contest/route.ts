@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     ]);
     if (board.error) throw board.error;
     const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
-    const target = Number(setting("referral_reward_target")) > 0 ? Number(setting("referral_reward_target")) : 20;
+    const target = Number(setting("referral_reward_target")) > 0 ? Number(setting("referral_reward_target")) : 10;
     const reviewMode = setting("referral_claim_review") === "always" ? "always" : "auto";
     return NextResponse.json({ rows: board.data ?? [], target, reviewMode }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -40,7 +40,7 @@ const TERMINAL_HOST = "trade.thepeopleprop.live";
 
 const LOGIN_NOTE = `TPP Terminal is at ${TERMINAL_HOST}. It uses the website login: the same email and password, or Continue with Google for anyone who signed up with Google. There is no separate MT5 (MetaTrader) login, password or server. In the dashboard each account card has an Open Terminal button, and the account page has a Credentials button that shows the terminal address, the login and the account ID. On a phone, open the terminal in the browser and use Add to Home screen to keep it like an app.`;
 
-const CONTEST_NOTE = "Every trader has a referral link on the Contest page of the dashboard. When 20 different people sign up through it, the trader gets a free $10,000 3-Step challenge, one per person. A sign-up counts when it comes from its own device and internet connection: sign-ups from the referrer's own device or network, from a device or network an earlier sign-up used, or with an unconfirmed email do not count. The friend should open the link in Chrome or Safari (or tap 'Open in browser' inside Instagram, WhatsApp or Telegram) and sign up there. Once 20 sign-ups count, the account is created automatically, with no claim to press, and it appears with the trader's other accounts.";
+const CONTEST_NOTE = "Every trader has a referral link on the Contest page of the dashboard. When 10 different people sign up through it, the trader can claim a free Access account of any size, one per person: the $5 start fee is waived, and after passing Phase 2 the trader pays the account fee for that size within 48 hours to receive the funded account. A sign-up counts when it comes from its own device and internet connection: sign-ups from the referrer's own device or network, from a device or network an earlier sign-up used, or with an unconfirmed email do not count. The friend should open the link in Chrome or Safari (or tap 'Open in browser' inside Instagram, WhatsApp or Telegram) and sign up there. Once 10 sign-ups count, the trader presses Claim on the Contest page: checkout opens with a $100,000 Access account selected and $0 to pay, any Access size can be chosen, and the account appears with the trader's other accounts.";
 
 const CONTACT_NOTE = "The fastest way to reach a person is a support ticket from the dashboard (Support): the reply appears in the dashboard with a notification. Email: support@thepeopleprop.com. There is no public Discord server link at the moment. Open roles are listed at thepeopleprop.live/careers.";
 
@@ -150,8 +150,8 @@ const TOPICS: { re: RegExp; answer: (program: ProgramKey | null) => string }[] =
     answer: () => `${CONTACT_NOTE.split(". There is no public")[0]}. There is no public Discord link at the moment.`,
   },
   {
-    re: /contest|free\s*(\$?10\s?k|\$?10,?000|funded|account|challenge)|referr?al|\b20\s*(friends|sign|referr|people)|\bclaim|reward|under review/i,
-    answer: () => `${CONTEST_NOTE} If the Contest page shows your claim as under review, the team approves it and you get a notification. For a claim that looks stuck, open a support ticket.`,
+    re: /contest|free\s*(\$?10\s?k|\$?10,?000|\$?100\s?k|\$?100,?000|access|funded|account|challenge)|referr?al|\b(10|20)\s*(friends|sign|referr|people)|\bclaim|reward|under review/i,
+    answer: () => `${CONTEST_NOTE} If the Contest page shows your claim as under review, you get a notification once the team approves it, and Claim then opens checkout. For a claim that looks stuck, open a support ticket.`,
   },
   {
     re: /\b(nas|us|ustec|spx|ger|de|uk|jp|hk)\s?\d{2,3}\b|nasdaq|\bdow\b|s&p|indices|\bindex\b|\boil\b|silver|\bxag|symbols?\b|instruments?|what can i trade|which (assets|markets|pairs)|\bpairs\b/i,

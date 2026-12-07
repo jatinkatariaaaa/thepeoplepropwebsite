@@ -23,6 +23,8 @@ export interface OrderRequest {
   addOns?: string[];
   platform?: string | null;
   promoCode?: string | null;
+  /** The contest reward order: the start fee is waived and promo codes don't apply. */
+  startFeeWaived?: boolean;
 }
 
 async function loadCoupon(code: unknown, programKey: string, size: number): Promise<CouponInfo | null> {
@@ -69,7 +71,7 @@ export async function quoteOrder(req: OrderRequest) {
     platformName = chosen.name;
   }
 
-  const coupon = await loadCoupon(req.promoCode, req.programKey, size);
+  const coupon = req.startFeeWaived ? null : await loadCoupon(req.promoCode, req.programKey, size);
   const quote = buildQuote({
     programKey: req.programKey as ProgramKey,
     size,
@@ -79,6 +81,7 @@ export async function quoteOrder(req: OrderRequest) {
     coupon,
     payAfterPass: Boolean(program.pay_after_pass),
     upfrontFee: program.upfront_fee,
+    startFeeWaived: req.startFeeWaived,
   });
   return { quote, program, platformName, coupon };
 }

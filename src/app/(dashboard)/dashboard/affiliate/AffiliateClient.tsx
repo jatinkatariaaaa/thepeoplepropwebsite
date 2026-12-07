@@ -60,12 +60,14 @@ export function AffiliateClient() {
           <PanelHead title="Contest" sub="Your sign-ups also count toward a free account." icon={Gift} />
           <div className="p-5 sm:p-6">
             {reward.claimed ? (
-              <p className="text-[14px] font-semibold text-[var(--g-ink)]">Free {compact(Number(reward.size))} {programName(reward.program)} claimed.</p>
+              <p className="text-[14px] font-semibold text-[var(--g-ink)]">
+                Free {compact(Number(reward.claimedSize ?? reward.size))} {programName(reward.claimedProgram ?? reward.program)} claimed.
+              </p>
             ) : (
               <>
                 <p className="text-[14px] text-[var(--g-muted-ink)]">
-                  <span className="g-num font-semibold text-[var(--g-ink)]">{Math.min(data.verified, reward.target)}</span> of {reward.target} confirmed sign-ups toward a free{" "}
-                  {compact(Number(reward.size))} {programName(reward.program)}.
+                  <span className="g-num font-semibold text-[var(--g-ink)]">{Math.min(data.verified, reward.target)}</span> of {reward.target} sign-ups that count toward a free{" "}
+                  {programName(reward.program)} account.
                 </p>
                 <Meter value={Math.min(100, Math.round((data.verified / reward.target) * 100))} className="mt-4" />
               </>
