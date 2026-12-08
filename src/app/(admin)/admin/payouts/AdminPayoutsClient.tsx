@@ -90,7 +90,12 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update");
 
-      toast.success(`Payout ${status === "paid" ? "approved and marked as paid" : "rejected"}`);
+      if (data.warning) {
+        // The profit could not go back (e.g. the account is frozen or breached); the trader's notice doesn't claim it did.
+        toast.warning(`Payout rejected. ${data.warning} The trader's notice doesn't say it went back.`, { duration: 15000 });
+      } else {
+        toast.success(`Payout ${status === "paid" ? "approved and marked as paid" : "rejected"}`);
+      }
       setPayouts((prev) =>
         prev.map((p) =>
           p.id === selectedPayout.id
@@ -470,7 +475,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
                 <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
                 <div>
                   <p className="text-sm font-semibold text-red-800">Confirm Rejection</p>
-                  <p className="text-sm text-red-700 mt-1">This will reject the payout and refund the amount back to the trader&apos;s account balance.</p>
+                  <p className="text-sm text-red-700 mt-1">This will reject the payout and return the profit to the trader&apos;s account balance. If that account is no longer active or funded, nothing goes back.</p>
                 </div>
               </div>
             )}
