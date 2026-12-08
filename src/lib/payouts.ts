@@ -123,3 +123,40 @@ export async function checkPayout(userId: string, accountRef: string): Promise<P
     settings,
   };
 }
+
+export interface ProfitReturn {
+  /** profit the payout request took out of the account */
+  owed: number;
+  /** what actually went back: all of `owed`, or 0 */
+  returned: number;
+  /** for the admin, when something was owed and nothing went back */
+  warning: string | null;
+}
+
+/**
+ * Gives a rejected payout's profit back to its trading account. payout_credit only credits an
+ * account that is still active or funded. For a frozen, breached or missing account it returns
+ * false without an error, and nothing goes back.
+ */
+export async function returnRejectedPayout(payout: { account_id: string | null; gross_profit?: unknown; amount?: unknown }): Promise<ProfitReturn> {
+  // Older rows stored the withdrawn amount in `amount`; newer ones keep it in gross_profit.
+  const owed = Number(payout.gross_profit ?? payout.amount) || 0;
+  if (owed <= 0) return { owed: 0, returned: 0, warning: null };
+
+  const { data, error } = await supabaseAdmin.rpc("payout_credit", { p_terminal_account_id: payout.account_id, p_amount: owed });
+  if (!error && data === true) return { owed, returned: owed, warning: null };
+
+  const usd = `$${owed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return {
+    owed,
+    returned: 0,
+    warning: error
+      ? `The ${usd} profit could not be returned to the trading account (${error.message}).`
+      : `The ${usd} profit did not go back, because the trading account is no longer active or funded.`,
+  };
+}
+
+/** The trader's notice for a declined payout. It says the money is back only when it went back. */
+export function payoutDeclinedText(notes: string | null | undefined, returned: number): string {
+  return `Your payout request was declined${notes ? `: ${notes}` : "."}${returned > 0 ? " The amount is back in your account." : ""}`;
+}

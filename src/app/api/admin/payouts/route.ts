@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { logAudit, requireRole } from "@/lib/admin-auth";
+import { payoutDeclinedText, returnRejectedPayout, type ProfitReturn } from "@/lib/payouts";
 
 /**
  * Approve (mark paid) or reject a payout request.
  *   paid:     stipends attached to it become paid, a fee refund is recorded on the purchase.
- *   rejected: the withdrawn profit goes back to the account and the stipends back to the balance.
+ *   rejected: the withdrawn profit goes back to the account if it is still active or funded, and the
+ *             stipends go back to the balance. The trader is told the money is back only when it is.
  */
 export async function POST(request: Request) {
   try {
@@ -34,10 +36,10 @@ export async function POST(request: Request) {
     if (updateError) throw updateError;
     if (!claimed) return NextResponse.json({ error: "Payout was already processed" }, { status: 409 });
 
+    let profitReturn: ProfitReturn | null = null;
     if (status === "rejected") {
-      // Older rows stored the withdrawn amount in `amount`; newer ones keep it in gross_profit.
-      const giveBack = Number(payout.gross_profit ?? payout.amount) || 0;
-      if (giveBack > 0) await supabaseAdmin.rpc("payout_credit", { p_terminal_account_id: payout.account_id, p_amount: giveBack });
+      profitReturn = await returnRejectedPayout(payout);
+      if (profitReturn.warning) console.warn(`Payout ${payoutId} rejected: ${profitReturn.warning}`);
       await supabaseAdmin.from("stipend_accruals").update({ status: "accrued", payout_id: null, released_at: null }).eq("payout_id", payoutId).eq("status", "released");
     } else {
       await supabaseAdmin.from("stipend_accruals").update({ status: "paid", paid_at: now }).eq("payout_id", payoutId).eq("status", "released");
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
     }
 
     const paidText = `Your payout of $${Number(payout.amount).toLocaleString("en-US")} has been sent.`;
-    const declinedText = `Your payout request was declined${notes ? `: ${notes}` : "."} The amount is back in your account.`;
+    const declinedText = payoutDeclinedText(notes, profitReturn?.returned ?? 0);
     await supabaseAdmin.from("user_notifications").insert({
       user_id: payout.user_id,
       type: status === "paid" ? "payout_paid" : "payout_rejected",
@@ -66,8 +68,9 @@ export async function POST(request: Request) {
       link: "/dashboard/payouts",
     });
 
-    await logAudit({ adminId: admin.user.id, adminEmail: admin.email, action: `payout_${status}`, entityType: "payout", entityId: payoutId, oldValue: { status: payout.status }, newValue: update, request });
-    return NextResponse.json({ success: true });
+    const auditValue = profitReturn ? { ...update, credited_back: profitReturn.returned } : update;
+    await logAudit({ adminId: admin.user.id, adminEmail: admin.email, action: `payout_${status}`, entityType: "payout", entityId: payoutId, oldValue: { status: payout.status }, newValue: auditValue, request });
+    return NextResponse.json({ success: true, warning: profitReturn?.warning ?? null });
   } catch (error) {
     const message = (error as Error).message || "Internal server error";
     const code = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
