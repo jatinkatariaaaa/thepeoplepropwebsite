@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { CheckoutOfferBanner } from "./CheckoutOfferBanner";
 import { StatCards } from "./StatCards";
 import { ActiveAccounts } from "./ActiveAccounts";
 import { PerksStrip } from "./PerksStrip";
@@ -85,6 +86,9 @@ export function DashboardClient() {
 
   return (
     <div className="w-full max-w-7xl mx-auto">
+      <Suspense fallback={null}>
+        <CheckoutOfferBanner />
+      </Suspense>
       <StatCards accounts={accounts} totalPayouts={totalPayouts} />
       <PerksStrip accounts={accounts} />
       <ActiveAccounts accounts={accounts} loading={loading} />

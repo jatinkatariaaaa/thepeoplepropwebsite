@@ -46,7 +46,8 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json({ coupons: coupons || [], programs });
+    // Personal codes (one trader each, made by checkout recovery) are not managed here.
+    return NextResponse.json({ coupons: (coupons || []).filter((coupon) => !coupon.user_id), programs });
   } catch (error) {
     return couponErrorResponse(error);
   }

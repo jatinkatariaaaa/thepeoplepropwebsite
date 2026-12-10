@@ -3,15 +3,27 @@ import { cookies } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getSessionUser } from "@/lib/api-auth";
 import { isUuid } from "@/lib/certificates/types";
-import { CheckoutError, createInvoice, newOrderId, quoteOrder, redeemCoupon, siteUrl } from "@/lib/checkout";
+import {
+  CheckoutError,
+  createInvoice,
+  findOpenOrder,
+  INVOICE_REUSE_MS,
+  newOrderId,
+  orderAddOnInput,
+  quoteOrder,
+  redeemCoupon,
+  sameOrder,
+  siteUrl,
+} from "@/lib/checkout";
 import { provisionNextPhase, provisionTradingAccountForPurchase } from "@/lib/account-provisioning";
 import { getReferralTerms, redeemReferralReward, REWARD_REFUSAL } from "@/lib/referrals";
 import { DEVICE_COOKIE, readSignal, recordAccountSignal } from "@/lib/network-signal";
 
 /**
  * Checkout. The browser sends what the trader chose; the amount is always
- * worked out here from Supabase. Three kinds of order:
+ * worked out here from Supabase. Four kinds of request:
  *   - a new account (default)
+ *   - { kind: "resume", orderId }: "Pay now" on an unpaid order
  *   - { kind: "activation", accountId }: the fee for a passed Access account
  *   - { reward: "contest" }: the referral contest's free account
  */
@@ -20,9 +32,15 @@ export async function POST(request: Request) {
     const user = await getSessionUser(request);
     if (!user) return NextResponse.json({ error: "Please sign in to continue." }, { status: 401 });
 
-    const body = await request.json();
+    let body = await request.json();
     if (body.kind === "activation") return await activation(user, body);
     if (body.reward === "contest") return await contestReward(request, user, body);
+    if (body.kind === "resume") {
+      // a recent payment page is reopened; an older order is made again below, at today's price
+      const resumed = await resume(user, body);
+      if (resumed instanceof Response) return resumed;
+      body = resumed;
+    }
 
     const { quote, program, platformName } = await quoteOrder({
       programKey: String(body.programKey || ""),
@@ -30,7 +48,16 @@ export async function POST(request: Request) {
       addOns: Array.isArray(body.addOns) ? body.addOns : [],
       platform: body.platform ?? null,
       promoCode: body.promoCode ?? null,
+      userId: user.id,
     });
+
+    // The same purchase is already waiting with a recent payment page: pay that one, not a second order.
+    if (quote.dueToday > 0) {
+      const open = await findOpenOrder(user.id, quote, platformName);
+      if (open?.invoice_url) {
+        return NextResponse.json({ success: true, orderId: open.order_id, invoice_url: open.invoice_url, amount: quote.dueToday, message: "This order is already waiting for payment. Opening its payment page." });
+      }
+    }
 
     const orderId = newOrderId();
     const { data: purchase, error: purchaseError } = await supabaseAdmin
@@ -98,6 +125,52 @@ export async function POST(request: Request) {
     console.error("Checkout error:", err);
     return NextResponse.json({ error: (err as Error).message || "Checkout failed." }, { status: 500 });
   }
+}
+
+/**
+ * "Pay now" on one of the trader's unpaid orders. While its payment page is recent (24 hours) that page is
+ * reopened. An older page may have expired, so the same purchase is ordered again at today's price,
+ * returned as a checkout body. If the price or the code no longer holds, the trader is sent back to
+ * checkout to choose again.
+ */
+async function resume(user: { id: string }, body: { orderId?: unknown }) {
+  const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
+  const { data: order } = orderId
+    ? await supabaseAdmin.from("purchases").select("*").eq("order_id", orderId).eq("user_id", user.id).maybeSingle()
+    : { data: null };
+  if (!order) throw new CheckoutError("Order not found.", 404);
+  if (order.payment_status === "paid") throw new CheckoutError("This order is already paid.", 409);
+
+  const chooseAgain = (error: string) =>
+    NextResponse.json(
+      { error, redirect: `/dashboard/new-challenge?program=${encodeURIComponent(order.program_key ?? "")}&size=${Number(order.account_size) || ""}` },
+      { status: 409 },
+    );
+  if (order.payment_status !== "pending" || order.kind !== "challenge" || !(Number(order.price_amount) > 0) || !order.invoice_url) {
+    return chooseAgain("This order can't be paid any more. Choose your account again.");
+  }
+  if (Date.now() - new Date(order.created_at).getTime() < INVOICE_REUSE_MS) {
+    return NextResponse.json({ success: true, orderId: order.order_id, invoice_url: order.invoice_url, amount: Number(order.price_amount) });
+  }
+
+  const again = {
+    programKey: String(order.program_key ?? ""),
+    accountSize: Number(order.account_size),
+    addOns: orderAddOnInput(order.addons),
+    platform: order.platform ?? null,
+    promoCode: order.promo_code ?? null,
+    fullName: order.full_name,
+    country: order.country,
+    address: order.address,
+  };
+  try {
+    const { quote, platformName } = await quoteOrder({ ...again, userId: user.id });
+    if (!sameOrder(order, quote, platformName)) return chooseAgain("The price of this order has changed. Check it before you pay.");
+  } catch (err) {
+    if (err instanceof CheckoutError) return chooseAgain(`${err.message} Choose your account again.`);
+    throw err;
+  }
+  return again;
 }
 
 type RewardBody = { accountSize?: unknown; addOns?: unknown; platform?: unknown; fullName?: unknown; country?: unknown; address?: unknown };

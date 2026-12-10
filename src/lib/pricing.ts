@@ -15,6 +15,11 @@ export interface CouponInfo {
   /** Add-ons this coupon includes at no charge. */
   grantsAddons: string[];
   eligibility: CouponEligibility;
+  /**
+   * Buy one, get one: a second account of the same program and size comes free once the order is
+   * paid. It takes the place of the account reset, so the order carries no reset.
+   */
+  bonusAccount?: boolean;
 }
 
 export interface QuoteLine {
@@ -43,6 +48,8 @@ export interface Quote {
   dueAfterPass: number;
   /** Contest reward: the start fee it covers (Access: the upfront fee; other programs: the challenge fee). */
   waived: number;
+  /** Buy one, get one: a second account of this program and size comes free, with no account reset. */
+  bonusAccount: boolean;
 }
 
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -68,10 +75,13 @@ export function buildQuote(input: {
 }): Quote {
   const { programKey, size, base } = input;
   const coupon = input.coupon ?? null;
+  const bonusAccount = Boolean(coupon?.bonusAccount);
   const granted = new Set(coupon?.grantsAddons ?? []);
-  if (isResetIncluded(size)) granted.add("free-retry");
+  if (isResetIncluded(size) && !bonusAccount) granted.add("free-retry");
   else granted.delete("free-retry");
   const wanted = new Set<string>([...input.addOnKeys, ...granted]);
+  // Buy one, get one: the free second account takes the place of the reset, included or paid.
+  if (bonusAccount) wanted.delete("free-retry");
 
   const lines: QuoteLine[] = addOns
     .filter((a) => wanted.has(a.key) && a.appliesTo.includes(programKey))
@@ -115,5 +125,6 @@ export function buildQuote(input: {
     dueToday,
     dueAfterPass,
     waived,
+    bonusAccount,
   };
 }

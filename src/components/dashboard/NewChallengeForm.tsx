@@ -59,7 +59,9 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
   const [platform, setPlatform] = useState("");
   const [agreed, setAgreed] = useState(false);
 
-  const [promoInput, setPromoInput] = useState(campaign?.coupon?.code ?? "");
+  // a personal code arrives in the link from the dashboard (?code=), and is checked once the form is up
+  const linkCode = !reward && !campaign ? (params.get("code") ?? "").trim().toUpperCase() : "";
+  const [promoInput, setPromoInput] = useState(campaign?.coupon?.code ?? linkCode);
   const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(campaign?.coupon ?? null);
   const [promoError, setPromoError] = useState("");
   const [promoBusy, setPromoBusy] = useState(false);
@@ -120,18 +122,26 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
     [program.key, effectiveSize, base, orderAddOns, platformExtraPct, coupon, isAccess, reward],
   );
 
-  const availableAddOns = addOns.filter((a) => a.appliesTo.includes(program.key) && (!reward || rewardAllows(a.key, isAccess, effectiveSize)));
+  const availableAddOns = addOns.filter(
+    (a) =>
+      a.appliesTo.includes(program.key) &&
+      (!reward || rewardAllows(a.key, isAccess, effectiveSize)) &&
+      // buy one, get one: the free second account takes the place of the reset
+      !(quote.bonusAccount && a.key === "free-retry"),
+  );
   const toggle = (key: AddOnKey) => setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
 
-  const applyPromo = async () => {
+  const applyPromo = async (entered = promoInput) => {
     setPromoError("");
-    const code = promoInput.trim().toUpperCase();
+    const code = entered.trim().toUpperCase();
     if (!code) return setAppliedCoupon(null);
     setPromoBusy(true);
     try {
+      // signed in: a personal code works only on its owner's account
+      const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch("/api/checkout/quote", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
         body: JSON.stringify({ programKey: program.key, accountSize: effectiveSize, addOns: selected, platform, promoCode: code }),
       });
       const data = await res.json();
@@ -146,6 +156,19 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
     }
     setPromoBusy(false);
   };
+
+  // check the code from the link once, against the program and size the link chose
+  const [linkCodeChecked, setLinkCodeChecked] = useState(!linkCode);
+  useEffect(() => {
+    if (linkCodeChecked || isLoading) return;
+    const timer = window.setTimeout(() => {
+      setLinkCodeChecked(true);
+      void applyPromo(linkCode);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // applyPromo reads the current form; this runs once, when the programs have loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkCodeChecked, isLoading]);
 
   const checkout = async () => {
     setBusy(true);
@@ -404,7 +427,7 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
               <SectionTitle as="h3" title="Promo code" />
               <div className="flex flex-col gap-2.5 min-[420px]:flex-row">
                 <input type="text" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} disabled={promoBusy} placeholder="Enter code" aria-label="Promo code" className={cn(field(), "min-w-0 flex-1 text-[13px] font-medium tracking-wide uppercase")} />
-                <button type="button" onClick={applyPromo} disabled={promoBusy} className={btn.ink}>
+                <button type="button" onClick={() => void applyPromo()} disabled={promoBusy} className={btn.ink}>
                   {promoBusy ? "Checking…" : "Apply"}
                 </button>
               </div>
@@ -413,7 +436,11 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
               )}
               {appliedCoupon && (
                 <div className="mt-2 flex items-center gap-2 px-1 text-[12px] font-semibold">
-                  {coupon && <span role="status" className="text-[var(--g-emerald)]">{coupon.code} applied.</span>}
+                  {coupon && (
+                    <span role="status" className="text-[var(--g-emerald)]">
+                      {coupon.bonusAccount ? `${coupon.code} applied: a second account free.` : `${coupon.code} applied.`}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => { setAppliedCoupon(null); setPromoInput(""); setPromoError(""); }}
@@ -458,6 +485,14 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
                     <dd className="g-num">-{usd(quote.discount)}</dd>
                   </div>
                 ) : null}
+                {quote.bonusAccount ? (
+                  <div className="flex justify-between gap-4 font-semibold text-[var(--g-emerald)]">
+                    <dt>
+                      Second {sizeLabel(effectiveSize)} {program.shortLabel} ({quote.couponCode})
+                    </dt>
+                    <dd className="g-num">Free</dd>
+                  </div>
+                ) : null}
                 {quote.waived > 0 ? (
                   <div className="flex justify-between gap-4 font-semibold text-[var(--g-emerald)]">
                     <dt>{isAccess ? `$${PERKS.accessUpfront} start fee` : "Contest reward"}</dt>
@@ -470,6 +505,11 @@ export function NewChallengeForm({ campaign = null, reward = null }: { campaign?
                 <span className="text-[15px] font-semibold text-[var(--g-ink)]">{isAccess || reward ? "Due today" : "Total"}</span>
                 <span className="g-num text-[30px] leading-none font-semibold text-[var(--g-ink)]">{usd(quote.dueToday)}</span>
               </div>
+              {quote.bonusAccount ? (
+                <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--g-muted-ink)]">
+                  Buy one, get one: the second account is issued free when your payment is confirmed. It takes the place of the account reset, so this order has no reset.
+                </p>
+              ) : null}
               {isAccess && quote.dueAfterPass > quote.dueToday ? (
                 <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--g-muted-ink)]">
                   Then <b className="text-[var(--g-ink)]">{usd(quote.dueAfterPass - quote.dueToday)}</b>, due within {PERKS.accessActivationHours} hours of passing Phase 2. Nothing more if you do not pass.
