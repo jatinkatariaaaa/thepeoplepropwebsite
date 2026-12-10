@@ -13,11 +13,31 @@ export type MetricsTradeRow = {
   net_pnl: number | string | null;
 };
 
+export type TerminalDailyLoss = {
+  startingBalance: number;
+  maximumLoss: number;
+  threshold: number;
+  remaining: number;
+  progress: number;
+  lastResetAt: string | null;
+};
+
 export type TerminalAccountSnapshot = {
   balance: number;
   equity: number;
   highest_equity: number;
   status: string;
+  dailyLoss: TerminalDailyLoss | null;
+};
+
+type TerminalAccountInput = {
+  balance?: number | string | null;
+  equity?: number | string | null;
+  highest_equity?: number | string | null;
+  status?: string | null;
+  daily_start_balance?: number | string | null;
+  max_daily_drawdown?: number | string | null;
+  last_daily_reset_at?: string | null;
 };
 
 export type MetricPoint = {
@@ -99,7 +119,7 @@ export type AccountMetrics = {
 type CalculateInput = {
   trades: MetricsTradeRow[];
   startingBalance: number | string | null;
-  terminal?: Partial<TerminalAccountSnapshot> | null;
+  terminal?: TerminalAccountInput | null;
   now?: Date;
 };
 
@@ -121,6 +141,36 @@ function roundMetric(value: number, decimals = 2): number {
   const factor = 10 ** decimals;
   const rounded = Math.round((value + Number.EPSILON) * factor) / factor;
   return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+function terminalNumber(value: number | string | null | undefined) {
+  if (value == null || (typeof value === "string" && !value.trim())) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function calculateDailyLoss(terminal: TerminalAccountInput): TerminalDailyLoss | null {
+  const startingBalance = terminalNumber(terminal.daily_start_balance);
+  const maxDrawdown = terminalNumber(terminal.max_daily_drawdown);
+  const equity = terminalNumber(terminal.equity);
+  if (startingBalance === null || startingBalance < 0 || maxDrawdown === null || maxDrawdown < 0 ||
+    maxDrawdown > 1 || equity === null) return null;
+
+  // Match the risk engine's daily floor. Calculate room from the raw floor before rounding for display.
+  const maximumLoss = startingBalance * maxDrawdown;
+  const threshold = startingBalance * (1 - maxDrawdown);
+  const loss = Math.max(0, startingBalance - equity);
+  const progress = maximumLoss > 0 ? Math.min(100, (loss / maximumLoss) * 100) : equity <= threshold ? 100 : 0;
+  const lastResetAt = terminal.last_daily_reset_at ?? null;
+
+  return {
+    startingBalance: roundMetric(startingBalance),
+    maximumLoss: roundMetric(maximumLoss),
+    threshold: roundMetric(threshold),
+    remaining: roundMetric(Math.max(0, equity - threshold)),
+    progress: roundMetric(progress),
+    lastResetAt: lastResetAt && Number.isFinite(Date.parse(lastResetAt)) ? lastResetAt : null,
+  };
 }
 
 function isoDate(value: string | null | undefined): string {
@@ -345,6 +395,7 @@ export function calculateAccountMetrics({
         equity: roundMetric(numberValue(terminal.equity ?? runningBalance)),
         highest_equity: roundMetric(numberValue(terminal.highest_equity ?? runningBalance)),
         status: String(terminal.status ?? ""),
+        dailyLoss: calculateDailyLoss(terminal),
       }
     : null;
 

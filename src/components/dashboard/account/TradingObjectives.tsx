@@ -1,30 +1,36 @@
 import { Clock, Info } from "lucide-react";
+import type { AccountMetrics } from "@/lib/account-metrics";
 import { Meter, Panel, SectionTitle } from "../glass";
 
 type ObjectivesAccount = {
   starting_balance?: number | string | null;
   equity?: number | string | null;
   trading_rules?: {
-    max_daily_drawdown_pct?: number | string | null;
     max_overall_drawdown_pct?: number | string | null;
     profit_target_pct?: number | string | null;
   } | null;
 };
 
-export function TradingObjectives({ account }: { account: ObjectivesAccount }) {
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+const rolloverTime = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/New_York",
+});
+
+export function TradingObjectives({
+  account,
+  dailyLoss,
+}: {
+  account: ObjectivesAccount;
+  dailyLoss: NonNullable<AccountMetrics["terminal"]>["dailyLoss"];
+}) {
   const startingBalance = Number(account?.starting_balance || 0);
   const currentEquity = Number(account?.equity || 0);
-
-  // Calculate Daily Loss limit
-  const maxDailyLossPercent = account?.trading_rules?.max_daily_drawdown_pct
-    ? Number(account.trading_rules.max_daily_drawdown_pct) / 100
-    : 0.05;
-  const maxAllowedDailyLoss = startingBalance * maxDailyLossPercent;
-  // Simplified daily loss remaining (assuming equity hasn't dropped below start)
-  const currentDailyLoss = startingBalance - currentEquity > 0 ? startingBalance - currentEquity : 0;
-  const remainingDailyLoss = Math.max(0, maxAllowedDailyLoss - currentDailyLoss);
-  const dailyLossProgress = Math.min(100, (currentDailyLoss / maxAllowedDailyLoss) * 100) || 0;
-  const dailyBalanceThreshold = startingBalance - maxAllowedDailyLoss;
+  const lastRollover = dailyLoss?.lastResetAt ? Date.parse(dailyLoss.lastResetAt) : NaN;
 
   // Calculate Overall Loss limit
   const maxOverallLossPercent = account?.trading_rules?.max_overall_drawdown_pct
@@ -59,21 +65,33 @@ export function TradingObjectives({ account }: { account: ObjectivesAccount }) {
               </h4>
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--g-ink)] text-white text-[12px] font-semibold">
                 <Clock className="w-3.5 h-3.5 text-[var(--g-lime)]" />
-                Resets In: 24:00:00
+                Rollover at 5:00 PM New York time
               </div>
             </div>
-            <div className="g-num text-[13px] font-medium text-[var(--g-ink)]">
-              Remaining: ${remainingDailyLoss.toLocaleString(undefined, {minimumFractionDigits: 2})}
-            </div>
+            {dailyLoss && (
+              <div className="g-num text-[13px] font-medium text-[var(--g-ink)]">
+                Room above daily threshold {dollars.format(dailyLoss.remaining)}
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[13px] text-[var(--g-muted-ink)] mb-4 font-medium">
-            <span>Maximum Allowed Daily Loss: ${maxAllowedDailyLoss.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-            <span>Todays Starting Equity: ${startingBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-            <span>Balance Threshold: ${dailyBalanceThreshold.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-          </div>
-
-          <Meter value={dailyLossProgress} tone={dailyLossProgress > 90 ? "red" : "ink"} />
+          {dailyLoss ? (
+            <>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[13px] text-[var(--g-muted-ink)] mb-4 font-medium">
+                <span>Maximum allowed daily loss {dollars.format(dailyLoss.maximumLoss)}</span>
+                <span>Session starting balance {dollars.format(dailyLoss.startingBalance)}</span>
+                <span>Daily equity threshold {dollars.format(dailyLoss.threshold)}</span>
+                {Number.isFinite(lastRollover) && (
+                  <span>Last recorded rollover {rolloverTime.format(lastRollover)} New York time</span>
+                )}
+              </div>
+              <Meter value={dailyLoss.progress} tone={dailyLoss.progress > 90 ? "red" : "ink"} />
+            </>
+          ) : (
+            <p className="text-[13px] text-[var(--g-muted-ink)]">
+              Daily loss figures are currently unavailable.
+            </p>
+          )}
         </div>
 
         {/* Max Loss */}

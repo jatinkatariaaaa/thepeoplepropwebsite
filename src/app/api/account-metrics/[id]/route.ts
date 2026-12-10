@@ -82,7 +82,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     const [terminalResult, tradesResult] = await Promise.all([
       supabaseAdmin
         .from("accounts")
-        .select("balance, equity, highest_equity, status")
+        .select("balance, equity, highest_equity, status, daily_start_balance, max_daily_drawdown, last_daily_reset_at")
         .eq("id", crmAccount.terminal_account_id)
         .maybeSingle(),
       supabaseAdmin

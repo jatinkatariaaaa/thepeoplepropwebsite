@@ -154,7 +154,7 @@ export function AccountClient({ accountId }: { accountId: string }) {
       <TopMetrics account={account} />
       <PerformanceCharts account={account} metrics={metrics} />
       <AccountBalanceChart metrics={metrics} />
-      <TradingObjectives account={account} />
+      <TradingObjectives account={account} dailyLoss={metrics?.terminal?.dailyLoss ?? null} />
       <DailySummary metrics={metrics} />
       <AnalysisGrid metrics={metrics} />
     </div>
