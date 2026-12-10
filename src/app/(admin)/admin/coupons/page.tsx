@@ -20,6 +20,7 @@ type CouponRow = {
   challenge_specific: string | null;
   challenge_key: string | null;
   eligible_accounts?: CouponAccount[] | null;
+  admins_only?: boolean;
 };
 
 const sizeLabel = (size: number) => size >= 1000 ? `$${size / 1000}K` : `$${size}`;
@@ -142,7 +143,12 @@ export default function AdminCouponsPage() {
       accessorKey: "code",
       header: "Code",
       cell: ({ row }) => (
-        <span className="font-mono text-[14px] font-bold text-[var(--ink-950)]">{row.original.code}</span>
+        <span className="inline-flex items-center gap-2">
+          <span className="font-mono text-[14px] font-bold text-[var(--ink-950)]">{row.original.code}</span>
+          {row.original.admins_only ? (
+            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold uppercase bg-gray-100 text-gray-600">Admins only</span>
+          ) : null}
+        </span>
       ),
     },
     {
