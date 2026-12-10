@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { provisionNextPhase, provisionTradingAccountForPurchase } from "@/lib/account-provisioning";
+import { grantBonusAccount } from "@/lib/bonus-account";
 
 /**
  * NOWPayments callback. A payment is only accepted when it can be proven:
@@ -94,14 +95,17 @@ export async function POST(req: Request) {
     if (!purchase) return NextResponse.json({ received: true });
 
     let account: unknown = null;
+    let bonusAccount: unknown = null;
     if (purchase.kind === "activation") {
       const { data: passed } = await supabaseAdmin.from("trading_accounts").select("*").eq("id", purchase.related_account_id).maybeSingle();
       if (passed) account = (await provisionNextPhase(passed, { activationPaid: true })).account;
     } else {
       account = (await provisionTradingAccountForPurchase(purchase)).account;
+      // buy one, get one: the free second account, once (a repeated callback finds it already made)
+      bonusAccount = await grantBonusAccount(purchase);
     }
 
-    return NextResponse.json({ received: true, account });
+    return NextResponse.json({ received: true, account, bonusAccount });
   } catch (error) {
     console.error("IPN processing error:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

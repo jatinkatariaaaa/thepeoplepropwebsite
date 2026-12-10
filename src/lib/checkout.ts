@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase";
-import { buildQuote, type CouponInfo } from "@/lib/pricing";
+import { buildQuote, type CouponInfo, type Quote } from "@/lib/pricing";
 import { isProgramKey } from "@/data/catalogue";
 import type { ProgramKey } from "@/data/programs";
 import { couponAccountMismatch, couponAppliesToAccount } from "@/lib/coupon-eligibility";
@@ -25,14 +25,29 @@ export interface OrderRequest {
   promoCode?: string | null;
   /** The contest reward order: the start fee is waived and promo codes don't apply. */
   startFeeWaived?: boolean;
+  /**
+   * The signed-in trader. A personal code (tpp_coupons.user_id) works only for its owner, and a checkout-recovery
+   * code (TPP50, TPPBOGO) only for a trader it was sent to.
+   */
+  userId?: string | null;
 }
 
-async function loadCoupon(code: unknown, programKey: string, size: number): Promise<CouponInfo | null> {
+async function loadCoupon(code: unknown, programKey: string, size: number, userId: string | null): Promise<CouponInfo | null> {
   const couponCode = String(code || "").trim().toUpperCase();
   if (!couponCode) return null;
 
   const { data: coupon, error } = await supabaseAdmin.from("tpp_coupons").select("*").eq("code", couponCode).maybeSingle();
   if (error || !coupon || !coupon.is_active) throw new CheckoutError("That promo code is not valid.");
+  // someone else's personal code reads as an unknown code
+  if (coupon.user_id && coupon.user_id !== userId) throw new CheckoutError("That promo code is not valid.");
+  // TPP50 / TPPBOGO: the same code for every trader the checkout reminders reach, but it works only for a trader
+  // it was sent to, on the account in their offer, once, until their offer ends
+  if (coupon.source === "checkout_recovery") {
+    const { data: invited } = userId
+      ? await supabaseAdmin.rpc("checkout_recovery_code_ok", { p_user_id: userId, p_code: couponCode, p_program_key: programKey, p_account_size: size })
+      : { data: false };
+    if (invited !== true) throw new CheckoutError("That promo code is not valid for this account.");
+  }
   if (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now()) throw new CheckoutError("That promo code has expired.");
   if (coupon.max_uses != null && Number(coupon.current_uses || 0) >= Number(coupon.max_uses)) throw new CheckoutError("That promo code has reached its usage limit.");
 
@@ -48,6 +63,7 @@ async function loadCoupon(code: unknown, programKey: string, size: number): Prom
     freeEvaluation: Boolean(coupon.free_evaluation) && Number(coupon.discount_pct) >= 100,
     grantsAddons: Array.isArray(coupon.grants_addons) ? coupon.grants_addons.map(String) : [],
     eligibility,
+    bonusAccount: coupon.bonus_account === true,
   };
 }
 
@@ -71,7 +87,7 @@ export async function quoteOrder(req: OrderRequest) {
     platformName = chosen.name;
   }
 
-  const coupon = req.startFeeWaived ? null : await loadCoupon(req.promoCode, req.programKey, size);
+  const coupon = req.startFeeWaived ? null : await loadCoupon(req.promoCode, req.programKey, size, req.userId ?? null);
   const quote = buildQuote({
     programKey: req.programKey as ProgramKey,
     size,
@@ -119,3 +135,61 @@ export async function createInvoice(o: { amount: number; orderId: string; descri
 }
 
 export const newOrderId = (prefix = "ORD") => `${prefix}-${crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
+
+/** An unpaid order's payment page is reused for this long. After that "Pay now" makes a new order at today's price. */
+export const INVOICE_REUSE_MS = 24 * 60 * 60 * 1000;
+
+/** A stored order's add-ons as checkout input: the included reset is worked out again from the size. */
+export const orderAddOnInput = (addons: unknown): string[] =>
+  Array.isArray(addons) ? addons.map(String).filter((key) => key !== "free-retry-included") : [];
+
+export type StoredOrder = {
+  order_id: string;
+  program_key: string | null;
+  account_size: number | string | null;
+  price_amount: number | string | null;
+  promo_code: string | null;
+  platform: string | null;
+  addons: unknown;
+  invoice_url?: string | null;
+  created_at: string;
+};
+
+const keyList = (value: unknown) => (Array.isArray(value) ? value.map(String).sort().join(",") : "");
+
+/** True when a stored order is the same purchase as this quote, at the same price. */
+export function sameOrder(order: StoredOrder, quote: Quote, platformName: string | null) {
+  return (
+    order.program_key === quote.programKey &&
+    Number(order.account_size) === quote.size &&
+    Number(order.price_amount) === quote.dueToday &&
+    (order.promo_code ?? null) === quote.couponCode &&
+    (order.platform ?? null) === platformName &&
+    keyList(order.addons) === keyList(quote.addOnKeys)
+  );
+}
+
+/**
+ * The trader's unpaid order for this same purchase whose payment page is still recent, if any. Paying
+ * that one instead of opening another keeps one order per purchase.
+ */
+export async function findOpenOrder(userId: string, quote: Quote, platformName: string | null, now = Date.now()) {
+  const { data, error } = await supabaseAdmin
+    .from("purchases")
+    .select("order_id, program_key, account_size, price_amount, promo_code, platform, addons, invoice_url, created_at")
+    .eq("user_id", userId)
+    .eq("payment_status", "pending")
+    .eq("kind", "challenge")
+    .eq("payment_method", "crypto")
+    .eq("program_key", quote.programKey)
+    .eq("account_size", quote.size)
+    .not("invoice_url", "is", null)
+    .gte("created_at", new Date(now - INVOICE_REUSE_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (error) {
+    console.error("Open order lookup failed:", error.message);
+    return null;
+  }
+  return ((data ?? []) as StoredOrder[]).find((order) => sameOrder(order, quote, platformName)) ?? null;
+}
