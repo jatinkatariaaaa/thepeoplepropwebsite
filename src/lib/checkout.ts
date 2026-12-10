@@ -3,6 +3,7 @@ import { buildQuote, type CouponInfo, type Quote } from "@/lib/pricing";
 import { isProgramKey } from "@/data/catalogue";
 import type { ProgramKey } from "@/data/programs";
 import { couponAccountMismatch, couponAppliesToAccount } from "@/lib/coupon-eligibility";
+import { getAdminRole } from "@/lib/admin-auth";
 
 /**
  * Server-side pricing for an order. Everything that affects the amount is read
@@ -26,8 +27,8 @@ export interface OrderRequest {
   /** The contest reward order: the start fee is waived and promo codes don't apply. */
   startFeeWaived?: boolean;
   /**
-   * The signed-in trader. A personal code (tpp_coupons.user_id) works only for its owner, and a checkout-recovery
-   * code (TPP50, TPPBOGO) only for a trader it was sent to.
+   * The signed-in trader. A personal code (tpp_coupons.user_id) works only for its owner, an admins-only code
+   * only for an admin account, and a checkout-recovery code (TPP50, TPPBOGO) only for a trader it was sent to.
    */
   userId?: string | null;
 }
@@ -40,6 +41,8 @@ async function loadCoupon(code: unknown, programKey: string, size: number, userI
   if (error || !coupon || !coupon.is_active) throw new CheckoutError("That promo code is not valid.");
   // someone else's personal code reads as an unknown code
   if (coupon.user_id && coupon.user_id !== userId) throw new CheckoutError("That promo code is not valid.");
+  // the owner's own codes (FREE4ALL, BHADU100): only accounts with admin access
+  if (coupon.admins_only === true && !(userId && (await getAdminRole(userId)))) throw new CheckoutError("That promo code is not valid.");
   // TPP50 / TPPBOGO: the same code for every trader the checkout reminders reach, but it works only for a trader
   // it was sent to, on the account in their offer, once, until their offer ends
   if (coupon.source === "checkout_recovery") {
