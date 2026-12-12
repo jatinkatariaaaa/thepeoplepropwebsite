@@ -26,7 +26,7 @@ export type BroadcastSummary = {
   published_at: string;
 };
 
-export type AnnouncementBanner = { id: string; title: string; summary: string; expires_at: string | null };
+export type AnnouncementBanner = { id: string; title: string; summary: string; expires_at: string | null; show_popup?: boolean };
 
 export type AnnouncementBell = {
   unread: number;
