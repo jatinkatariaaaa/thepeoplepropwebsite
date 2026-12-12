@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowUpRight, Megaphone, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Link from "@/components/IntentLink";
 import { ANNOUNCEMENTS_PATH, type AnnouncementBanner } from "@/lib/broadcasts";
 import { supabase } from "@/lib/supabase";
@@ -17,6 +18,12 @@ export function DashboardAnnouncementBanner({
 }) {
   const [hidden, setHidden] = useState(false);
   const [dismissState, setDismissState] = useState<"ready" | "saving" | "failed">("ready");
+  const router = useRouter();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const summaryId = useId();
+  const href = `${ANNOUNCEMENTS_PATH}/${campaign.id}`;
+  const showPopup = campaign.show_popup === true;
 
   useEffect(() => {
     if (!campaign.expires_at) return;
@@ -32,7 +39,16 @@ export function DashboardAnnouncementBanner({
     return () => window.clearTimeout(timer);
   }, [campaign.expires_at]);
 
+  useEffect(() => {
+    if (!showPopup || hidden) return;
+    const dialog = dialogRef.current;
+    if (!dialog || (campaign.expires_at && Date.parse(campaign.expires_at) <= Date.now())) return;
+    dialog.showModal();
+    return () => { if (dialog.open) dialog.close(); };
+  }, [campaign.expires_at, hidden, showPopup]);
+
   async function dismiss() {
+    if (dismissState === "saving") return;
     setDismissState("saving");
     const { error } = await supabase.rpc("dismiss_broadcast_banner", { p_broadcast_id: campaign.id });
     if (error) {
@@ -44,6 +60,47 @@ export function DashboardAnnouncementBanner({
   }
 
   if (hidden) return null;
+
+  if (showPopup) {
+    return (
+      <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={summaryId}
+        onCancel={(event) => {
+          event.preventDefault();
+          void dismiss();
+        }}
+        className="g-card-dark g-hair fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-[31rem] overflow-y-auto rounded-[30px] p-0 text-left text-white shadow-2xl backdrop:bg-[#080d0b]/70 backdrop:backdrop-blur-[6px]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top_right,rgba(203,251,69,0.16),transparent_72%)]" />
+        <div className="relative px-6 pt-7 pb-6 sm:px-8 sm:pt-8 sm:pb-7">
+          <button type="button" autoFocus aria-label="Dismiss offer" disabled={dismissState === "saving"}
+            onClick={() => void dismiss()}
+            className="absolute top-4 right-4 grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/[0.08] text-white/80 ring-1 ring-white/10 hover:bg-white/[0.15] focus-visible:outline-2 focus-visible:outline-[var(--g-lime)] disabled:cursor-wait">
+            <X aria-hidden="true" className="h-[18px] w-[18px]" />
+          </button>
+          <span className="grid h-12 w-12 place-items-center rounded-[16px] bg-[var(--g-lime)]/15 text-[var(--g-lime)] ring-1 ring-[var(--g-lime)]/30">
+            <Megaphone aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <h2 id={titleId} className="mt-5 text-[clamp(1.6rem,5vw,2.25rem)] leading-tight font-semibold tracking-[-0.055em] [overflow-wrap:anywhere]">
+            {campaign.title}
+          </h2>
+          <p id={summaryId} className="mt-3 text-[14px] leading-relaxed whitespace-pre-line text-white/75 [overflow-wrap:anywhere]">
+            {campaign.summary}
+          </p>
+          {dismissState === "failed" && (
+            <p role="status" className="mt-3 text-[13px] text-white/85">Couldn’t dismiss the offer. Try again.</p>
+          )}
+          <Link href={href} prefetch={false} className={cn(btn.lime, "mt-6 w-full justify-center sm:w-auto")}
+            onNavigate={(event) => {
+              event.preventDefault();
+              if (dismissState === "saving") return;
+              // Record the dismissal before navigating away from the dashboard.
+              void dismiss().then(() => router.push(href));
+            }}>
+            View announcement <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+          </Link>
+        </div>
+      </dialog>
+    );
+  }
 
   return (
     <section aria-label="Featured announcement" className="mx-4 mt-5 sm:mx-6 lg:mx-8">
@@ -64,7 +121,7 @@ export function DashboardAnnouncementBanner({
             )}
           </div>
         </div>
-        <Link href={`${ANNOUNCEMENTS_PATH}/${campaign.id}`} prefetch={false}
+        <Link href={href} prefetch={false}
           className={cn(btn.lime, btn.sm, "justify-self-start")}>
           View announcement <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
         </Link>
