@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   LayoutDashboard,
+  ContactRound,
   Users,
   Target,
   CreditCard,
@@ -69,6 +70,7 @@ const sections: NavSection[] = [
     items: [
       { icon: LayoutDashboard, label: "Overview", href: "/admin" },
       { icon: Users, label: "Users", href: "/admin/users" },
+      { icon: ContactRound, label: "Customer 360", href: "/admin/customers" },
       { icon: CreditCard, label: "Purchases", href: "/admin/purchases" },
       { icon: DollarSign, label: "Payouts", href: "/admin/payouts" },
       { icon: FileBadge, label: "Certificates", href: "/admin/certificates" },
@@ -161,6 +163,7 @@ function filterSections(
       // Users + Support Tickets + Trading Accounts
       allowed.add("/admin");
       allowed.add("/admin/users");
+      allowed.add("/admin/customers");
       allowed.add("/admin/tickets");
       allowed.add("/admin/trading/accounts");
       break;

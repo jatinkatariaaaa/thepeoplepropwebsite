@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "@/components/IntentLink";
+import { useAdminRole } from "@/lib/admin-context";
+import { canView } from "../customers/model";
 import { ArrowLeft, CheckCircle2, Inbox, LifeBuoy, MessageSquarePlus, RotateCcw, Search, Send, UserRound, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -86,7 +88,8 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
   );
 
   useEffect(() => {
-    void loadList();
+    const timer = window.setTimeout(() => void loadList(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadList]);
 
   const loadDetail = useCallback(async (id: string, quiet = false) => {
@@ -105,7 +108,9 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
   }, []);
 
   useEffect(() => {
-    if (selected) void loadDetail(selected);
+    if (!selected) return;
+    const timer = window.setTimeout(() => void loadDetail(selected), 0);
+    return () => window.clearTimeout(timer);
   }, [selected, loadDetail]);
 
   // the conversation on screen is the selected ticket's, or nothing yet
@@ -428,6 +433,7 @@ function Thread({
 }
 
 function TraderCard({ user }: { user: DeskUser }) {
+  const { role } = useAdminRole();
   const rows = useMemo(
     () => [
       { k: "Joined", v: user.joined ? new Date(user.joined).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—" },
@@ -452,7 +458,8 @@ function TraderCard({ user }: { user: DeskUser }) {
             </div>
           ))}
         </dl>
-        <Link href={`/admin/users?search=${encodeURIComponent(user.email || "")}`} className={cn(btn.light, btn.sm, "mt-5 w-full")}>
+        {canView(role) && <Link href={"/admin/customers/"+user.id} className={cn(btn.light, btn.sm, "mt-5 w-full")}>Customer 360 ↗</Link>}
+        <Link href={`/admin/users?search=${encodeURIComponent(user.email || "")}`} className={cn(btn.light, btn.sm, "mt-2 w-full")}>
           Open in Users
         </Link>
       </div>

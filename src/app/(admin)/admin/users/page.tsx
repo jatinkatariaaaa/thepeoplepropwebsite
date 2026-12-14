@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getAdminUser } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import AdminUsersClient, { type AdminUser } from "./AdminUsersClient";
+import { uuid } from "../customers/model";
 
 export const revalidate = 0;
 
@@ -28,7 +29,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
     .from("profiles")
     .select(canSeePhoneNumbers ? `${fields}, phone_number` : fields, { count: "exact" });
 
-  if (search) {
+  if (uuid.test(search)) {
+    query = query.eq("id",search);
+  } else if (search) {
     // Quote the filter value for PostgREST and escape SQL LIKE metacharacters.
     const pattern = JSON.stringify(`%${search.replace(/[\\%_]/g, "\\$&")}%`);
     query = query.or(`email.ilike.${pattern},display_name.ilike.${pattern}`);
