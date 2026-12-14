@@ -1,24 +1,30 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { AdminPayoutsClient } from "./AdminPayoutsClient";
+import { redirect } from "next/navigation";
+import Link from "@/components/IntentLink";
+import { getAdminUser } from "@/lib/admin-auth";
+import { uuid } from "../customers/model";
 
 export const revalidate = 0;
 
-export default async function AdminPayoutsPage() {
+export default async function AdminPayoutsPage({ searchParams }: PageProps<"/admin/payouts">) {
+  const { customer } = await searchParams;
+  const payments = supabaseAdmin.from("payouts").select("*").order("created_at", { ascending: false });
+  const people = supabaseAdmin.from("profiles").select("id, email, display_name, kyc_status");
+  const trading = supabaseAdmin.from("accounts").select("id, label, balance, equity, starting_balance");
+  if (customer !== undefined) {
+    const admin = await getAdminUser().catch(() => null);
+    if (!admin || !["super_admin","finance"].includes(admin.role) || typeof customer !== "string" || !uuid.test(customer)) redirect("/admin");
+    payments.eq("user_id", customer);
+    people.eq("id", customer);
+    trading.eq("user_id", customer);
+  }
   const [ { data: payouts }, { data: profiles }, { data: accounts } ] = await Promise.all([
-    supabaseAdmin.from("payouts").select("*").order("created_at", { ascending: false }),
-    supabaseAdmin.from("profiles").select("id, email, display_name, kyc_status"),
-    supabaseAdmin.from("accounts").select("id, label, balance, equity, starting_balance")
+    payments, people, trading
   ]);
 
-  const profilesMap = (profiles || []).reduce((acc: any, p: any) => {
-    acc[p.id] = p;
-    return acc;
-  }, {});
-
-  const accountsMap = (accounts || []).reduce((acc: any, a: any) => {
-    acc[a.id] = a;
-    return acc;
-  }, {});
+  const profilesMap = Object.fromEntries((profiles ?? []).map(p => [p.id, p]));
+  const accountsMap = Object.fromEntries((accounts ?? []).map(a => [a.id, a]));
 
   const enrichedPayouts = (payouts || []).map(payout => ({
     ...payout,
@@ -30,18 +36,18 @@ export default async function AdminPayoutsPage() {
   }));
 
   const statusCounts = {
-    pending: enrichedPayouts.filter((p: any) => p.status === "pending").length,
-    paid: enrichedPayouts.filter((p: any) => p.status === "paid").length,
-    rejected: enrichedPayouts.filter((p: any) => p.status === "rejected").length,
+    pending: enrichedPayouts.filter(p => p.status === "pending").length,
+    paid: enrichedPayouts.filter(p => p.status === "paid").length,
+    rejected: enrichedPayouts.filter(p => p.status === "rejected").length,
   };
 
   const totalPendingAmount = enrichedPayouts
-    .filter((p: any) => p.status === "pending")
-    .reduce((sum: number, p: any) => sum + Number(p.amount), 0);
+    .filter(p => p.status === "pending")
+    .reduce((sum, p) => sum + Number(p.amount), 0);
 
   const totalPaidAmount = enrichedPayouts
-    .filter((p: any) => p.status === "paid")
-    .reduce((sum: number, p: any) => sum + Number(p.amount), 0);
+    .filter(p => p.status === "paid")
+    .reduce((sum, p) => sum + Number(p.amount), 0);
 
   return (
     <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
@@ -50,7 +56,8 @@ export default async function AdminPayoutsPage() {
         <p className="text-[var(--ink-500)]">Review, approve, and process trader withdrawal requests with fraud detection.</p>
       </div>
 
-      <AdminPayoutsClient
+      {customer && <p className="mb-4 text-sm">Showing this customer only · <Link className="underline" href="/admin/payouts">All payouts</Link></p>}
+      <AdminPayoutsClient key={customer || "all"}
         initialPayouts={enrichedPayouts}
         statusCounts={statusCounts}
         totalPendingAmount={totalPendingAmount}

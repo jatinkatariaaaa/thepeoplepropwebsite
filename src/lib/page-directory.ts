@@ -28,6 +28,7 @@ const names: Record<string, string> = {
   "/dashboard": "Trader dashboard",
   "/dashboard/calendar": "Economic calendar",
   "/admin": "Admin overview",
+  "/admin/customers": "Customer 360",
   "/admin/api-logs": "API logs",
   "/admin/assistant": "Assistant log",
   "/admin/audit": "Audit logs",
@@ -49,6 +50,7 @@ const names: Record<string, string> = {
 const records: Record<string, [string, string, string]> = {
   "/verify/[id]": ["Certificate verification", "/admin/certificates", "Find certificate"],
   "/admin/trading/accounts/[id]": ["Trading account details", "/admin/trading/accounts", "Choose account"],
+  "/admin/customers/[id]": ["Customer 360 profile", "/admin/customers", "Choose customer"],
   "/admin/tickets/[id]": ["Support ticket conversation", "/admin/tickets", "Choose ticket"],
   "/admin/broadcasts/[id]": ["Broadcast editor", "/admin/broadcasts", "Choose broadcast"],
   "/admin/cms/[pageKey]": ["CMS page editor", "/admin/cms", "Choose content"],

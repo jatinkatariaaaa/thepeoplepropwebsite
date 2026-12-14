@@ -2,11 +2,14 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "@/components/IntentLink";
+import { useAdminRole } from "@/lib/admin-context";
+import { canView } from "../customers/model";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { AdminModal } from "@/components/admin/AdminModal";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { format } from "date-fns";
-import { ShieldAlert, Edit, Ban, PlayCircle, Search, Shield } from "lucide-react";
+import { ShieldAlert, Ban, PlayCircle, Search, Shield } from "lucide-react";
 import { toast } from "sonner";
 
 export type AdminUser = {
@@ -43,7 +46,7 @@ export default function AdminUsersClient({
 
   // Modal states
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const { role } = useAdminRole();
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
   const [actionType, setActionType] = useState<"suspend" | "ban" | "unsuspend" | "verify_kyc" | "reject_kyc" | "">("");
   const [actionReason, setActionReason] = useState("");
@@ -97,6 +100,7 @@ export default function AdminUsersClient({
       cell: ({ row }) => (
         <div>
           <p className="font-semibold text-[var(--ink-950)]">{row.original.display_name || "—"}</p>
+          {canView(role) && <Link href={"/admin/customers/"+row.original.id} prefetch={false} className="text-xs font-semibold text-emerald-800 hover:underline">Customer 360 ↗</Link>}
           <p className="text-xs text-[var(--ink-400)]">{row.original.email}</p>
           {row.original.phone_number && (
             <p className="mt-0.5 text-xs tabular-nums text-[var(--ink-600)]">{row.original.phone_number}</p>
@@ -162,12 +166,6 @@ export default function AdminUsersClient({
         const user = row.original;
         return (
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => { setSelectedUser(user); setIsEditModalOpen(true); }}
-              className="p-1.5 text-[var(--ink-400)] hover:text-[var(--ink-950)] hover:bg-[var(--border)] rounded"
-            >
-              <Edit className="w-4 h-4" />
-            </button>
             {user.status === "active" ? (
               <button
                 onClick={() => { setSelectedUser(user); setActionType("suspend"); setIsActionModalOpen(true); }}

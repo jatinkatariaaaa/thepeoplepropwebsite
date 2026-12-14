@@ -3,16 +3,20 @@ import { getAdminUser } from "@/lib/admin-auth";
 import { attachKycProfiles, kycReviewRoles, maxKycPageSize } from "@/lib/admin-kyc";
 import { supabaseAdmin } from "@/lib/supabase";
 import { KycClient } from "./KycClient";
+import Link from "@/components/IntentLink";
+import { uuid } from "../customers/model";
 
 export const revalidate = 0;
 
-async function loadQueue() {
-  const { data, error } = await supabaseAdmin
+async function loadQueue(customer?: string) {
+  let query = supabaseAdmin
     .from("kyc_documents")
     .select("*")
     .order("created_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: false })
     .limit(maxKycPageSize);
+  if (customer) query = query.eq("user_id",customer);
+  const { data, error } = await query;
   if (error) throw error;
 
   const documents = await attachKycProfiles(data);
@@ -55,11 +59,13 @@ async function loadQueue() {
   });
 }
 
-export default async function AdminKycPage() {
+export default async function AdminKycPage({ searchParams }: PageProps<"/admin/kyc">) {
   const admin = await getAdminUser().catch(() => null);
   if (!admin || !kycReviewRoles.includes(admin.role)) redirect("/admin");
 
-  const documents = await loadQueue().catch(() => {
+  const { customer } = await searchParams;
+  if (customer !== undefined && (typeof customer !== "string" || !uuid.test(customer))) redirect("/admin/customers");
+  const documents = await loadQueue(customer).catch(() => {
     console.error("Unable to load the admin KYC queue");
     return null;
   });
@@ -73,7 +79,10 @@ export default async function AdminKycPage() {
       </div>
 
       {documents ? (
-        <KycClient initialDocuments={documents} />
+        <>
+          {customer && <p className="mb-4 text-sm">Showing this customer only · <Link className="underline" href="/admin/kyc">All KYC requests</Link></p>}
+          <KycClient key={customer || "all"} initialDocuments={documents} />
+        </>
       ) : (
         <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
           Couldn’t load KYC requests. Refresh this page to try again.

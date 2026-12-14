@@ -11,6 +11,8 @@
   "(admin)/admin/cms/page.tsx",
   "(admin)/admin/contest/page.tsx",
   "(admin)/admin/coupons/page.tsx",
+  "(admin)/admin/customers/[id]/page.tsx",
+  "(admin)/admin/customers/page.tsx",
   "(admin)/admin/faqs/page.tsx",
   "(admin)/admin/fraud/page.tsx",
   "(admin)/admin/infrastructure-health/page.tsx",

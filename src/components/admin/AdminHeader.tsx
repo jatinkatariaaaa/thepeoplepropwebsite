@@ -14,6 +14,7 @@ type SearchTarget = { label: string; href: string; keywords: string; roles?: Adm
 const targets: SearchTarget[] = [
   { label: "Overview", href: "/admin", keywords: "overview dashboard home revenue" },
   { label: "Users", href: "/admin/users", keywords: "users traders profiles suspend" },
+  { label: "Customer 360", href: "/admin/customers", keywords: "customers crm profiles history follow-ups notes trader activity", roles: ["super_admin","support","finance"] },
   { label: "Purchases", href: "/admin/purchases", keywords: "purchases orders sales refunds" },
   { label: "Payouts", href: "/admin/payouts", keywords: "payouts withdrawals approve reject" },
   { label: "Stipends & Rewards", href: "/admin/rewards", keywords: "stipend rewards perks settings on demand" },
