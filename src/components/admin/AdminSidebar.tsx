@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Megaphone,
   FileText,
+  Files,
   HelpCircle,
   BarChart3,
   Coins,
@@ -120,6 +121,7 @@ const sections: NavSection[] = [
   {
     title: "SYSTEM",
     items: [
+      { icon: Files, label: "Page Directory", href: "/admin/page-directory" },
       { icon: Shield, label: "Roles & Permissions", href: "/admin/roles" },
       { icon: Users, label: "Staff Access", href: "/admin/staff-access" },
       { icon: TrendingUp, label: "Reports", href: "/admin/reports" },

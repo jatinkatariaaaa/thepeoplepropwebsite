@@ -35,6 +35,7 @@ const targets: SearchTarget[] = [
   { label: "Stats", href: "/admin/stats", keywords: "stats landing numbers" },
   { label: "Fraud Detection", href: "/admin/fraud", keywords: "fraud flags duplicate" },
   { label: "Notifications", href: "/admin/notifications", keywords: "notifications alerts" },
+  { label: "Page Directory", href: "/admin/page-directory", keywords: "pages website directory routes site map redesign", roles: ["super_admin"] },
   { label: "Roles & Permissions", href: "/admin/roles", keywords: "roles admins permissions" },
   { label: "Reports", href: "/admin/reports", keywords: "reports export csv" },
   { label: "API Logs", href: "/admin/api-logs", keywords: "api logs" },
