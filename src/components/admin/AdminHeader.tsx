@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { Bell, MessageCircle, Search } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useAdminRole, type AdminRole } from "@/lib/admin-context";
 import { BROADCASTS_PATH } from "@/lib/broadcasts";
@@ -36,6 +37,7 @@ const targets: SearchTarget[] = [
   { label: "Fraud Detection", href: "/admin/fraud", keywords: "fraud flags duplicate" },
   { label: "Notifications", href: "/admin/notifications", keywords: "notifications alerts" },
   { label: "Page Directory", href: "/admin/page-directory", keywords: "pages website directory routes site map redesign", roles: ["super_admin"] },
+  { label: "Infrastructure Health", href: "/admin/infrastructure-health", keywords: "monitor risk worker oracle alerts server database feed prices", roles: ["super_admin"] },
   { label: "Roles & Permissions", href: "/admin/roles", keywords: "roles admins permissions" },
   { label: "Reports", href: "/admin/reports", keywords: "reports export csv" },
   { label: "API Logs", href: "/admin/api-logs", keywords: "api logs" },
@@ -51,6 +53,40 @@ export function AdminHeader() {
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState({ alerts: 0, tickets: 0 });
   const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (role !== "super_admin") return;
+    let active = true;
+    let loading = false;
+    const refresh = async () => {
+      if (document.hidden || loading) return;
+      loading = true;
+      const { data, count, error } = await supabase.from("admin_notifications")
+        .select("id,title,severity,entity_type", { count: "exact" })
+        .eq("is_read", false).order("created_at", { ascending: false }).limit(20);
+      loading = false;
+      if (!active || error) return;
+      setCounts((prev) => ({ ...prev, alerts: count ?? prev.alerts }));
+      const newest = data?.find((item) => item.entity_type === "infrastructure");
+      if (!newest) return;
+      try {
+        if (sessionStorage.getItem("tpp.lastHealthAlert") === newest.id) return;
+        sessionStorage.setItem("tpp.lastHealthAlert", newest.id);
+      } catch { return; }
+      const notify = newest.severity === "info" ? toast.success : toast.warning;
+      notify(newest.title, {
+        duration: 12000,
+        action: { label: "View health", onClick: () => router.push("/admin/infrastructure-health") },
+      });
+    };
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [role, router]);
 
   useEffect(() => {
     (async () => {

@@ -21,6 +21,7 @@ import {
   Megaphone,
   FileText,
   Files,
+  HeartPulse,
   HelpCircle,
   BarChart3,
   Coins,
@@ -122,6 +123,7 @@ const sections: NavSection[] = [
     title: "SYSTEM",
     items: [
       { icon: Files, label: "Page Directory", href: "/admin/page-directory" },
+      { icon: HeartPulse, label: "Infrastructure Health", href: "/admin/infrastructure-health" },
       { icon: Shield, label: "Roles & Permissions", href: "/admin/roles" },
       { icon: Users, label: "Staff Access", href: "/admin/staff-access" },
       { icon: TrendingUp, label: "Reports", href: "/admin/reports" },

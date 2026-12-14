@@ -8,6 +8,8 @@ import { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { Bell, BellDot, CircleCheck as CheckCircle, TriangleAlert as AlertTriangle, OctagonAlert as AlertOctagon, Info, DollarSign, ShieldCheck, UserPlus, CreditCard, Circle as XCircle, Eye, Check, Search, ListFilter as Filter, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useAdminRole } from "@/lib/admin-context";
+import type { LucideIcon } from "lucide-react";
 
 interface AdminNotification {
   id: string;
@@ -31,13 +33,13 @@ interface NotificationsClientProps {
   typeCounts: Record<string, number>;
 }
 
-const severityConfig: Record<string, { icon: any; className: string }> = {
+const severityConfig: Record<string, { icon: LucideIcon; className: string }> = {
   critical: { icon: AlertOctagon, className: "bg-red-100 text-red-800 border-red-200" },
   warning: { icon: AlertTriangle, className: "bg-amber-100 text-amber-800 border-amber-200" },
   info: { icon: Info, className: "bg-sky-100 text-sky-800 border-sky-200" },
 };
 
-const typeConfig: Record<string, { label: string; icon: any }> = {
+const typeConfig: Record<string, { label: string; icon: LucideIcon }> = {
   new_payout: { label: "New Payout", icon: DollarSign },
   fraud_alert: { label: "Fraud Alert", icon: AlertTriangle },
   affiliate_registration: { label: "Affiliate Registration", icon: UserPlus },
@@ -48,6 +50,7 @@ const typeConfig: Record<string, { label: string; icon: any }> = {
 };
 
 export function NotificationsClient({ initialNotifications, unreadCount, typeCounts }: NotificationsClientProps) {
+  const { role } = useAdminRole();
   const [notifications, setNotifications] = useState<AdminNotification[]>(initialNotifications);
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -90,8 +93,8 @@ export function NotificationsClient({ initialNotifications, unreadCount, typeCou
       setNotifications((prev) =>
         prev.map((n) => (n.id === notif.id ? { ...n, is_read: true, read_at: new Date().toISOString() } : n))
       );
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not mark notification as read");
     } finally {
       setLoading(null);
     }
@@ -116,8 +119,8 @@ export function NotificationsClient({ initialNotifications, unreadCount, typeCou
         prev.map((n) => (n.is_read ? n : { ...n, is_read: true, read_at: new Date().toISOString() }))
       );
       toast.success("All notifications marked as read");
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not mark notifications as read");
     } finally {
       setLoading(null);
     }
@@ -334,6 +337,11 @@ export function NotificationsClient({ initialNotifications, unreadCount, typeCou
               <p className="text-sm text-[var(--ink-800)]">{selectedNotif.message}</p>
             </div>
 
+            {selectedNotif.entity_type === "infrastructure" && role === "super_admin" ? (
+              <Link href="/admin/infrastructure-health" className="inline-flex h-10 items-center rounded-xl bg-[var(--ink-950)] px-4 text-sm font-semibold text-white">
+                Open Infrastructure Health
+              </Link>
+            ) : null}
             {selectedNotif.entity_type === "ticket" && selectedNotif.entity_id ? (
               <Link href={`/admin/tickets/${selectedNotif.entity_id}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--ink-950)] px-4 text-sm font-semibold text-white hover:bg-black">
                 Open the ticket and reply
