@@ -1,0 +1,9 @@
+[Unit]
+Description=Check TPP infrastructure every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:25
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

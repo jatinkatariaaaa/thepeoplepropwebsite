@@ -1,0 +1,25 @@
+[Unit]
+Description=TPP infrastructure sample
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=LC_ALL=C TZ=UTC
+ExecStart=/usr/bin/python3 -I /usr/local/lib/tpp-health/collector.py --publish
+RuntimeDirectory=tpp-health
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+UMask=0077
+TimeoutStartSec=40
+MemoryMax=96M
+Nice=10
