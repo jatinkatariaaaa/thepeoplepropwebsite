@@ -13,7 +13,7 @@ type Snapshot = { checks: Record<string, Reading>; sampled_at: string | null; ev
 type Incident = { id: string; label: string; detail: string; severity: string; opened_at: string; resolved_at: string | null };
 
 const groups = [
-  { title: "Trading & risk", icon: Activity, keys: ["terminal", "worker", "writer", "rollover", "exposure", "cutoff"] },
+  { title: "Trading & risk", icon: Activity, keys: ["terminal", "worker", "standby", "writer", "rollover", "exposure", "cutoff"] },
   { title: "Market data", icon: ChartNoAxesCombined, keys: ["EURUSD", "USDJPY", "XAUUSD", "BTC/USD", "ETH/USD"] },
   { title: "Website & services", icon: Cloud, keys: ["site", "auth", "data", "payments", "status"] },
   { title: "Oracle VM", icon: Server, keys: ["monitor", "cpu", "memory", "disk"] },

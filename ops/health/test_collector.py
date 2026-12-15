@@ -29,7 +29,14 @@ class MonitorTests(unittest.TestCase):
         for key, value, state in [("backup", ["XAUUSD"], "warning"), ("standbyMissing", None, "warning"),
                                   ("standbyMissing", ["EURUSD"], "warning"), ("standbyMissing", [], "ok")]:
             row = self.line(10, 35)[:-1] + ', "' + key + '": ' + json.dumps(value) + '}'
-            self.assertEqual(c.worker_health([self.line(40, 20), row], self.now)["state"], state)
+            self.assertEqual(c.standby_health([self.line(40, 20), row], self.now)["state"], state)
+            self.assertEqual(c.worker_health([self.line(40, 20), row], self.now)["state"], "ok")
+
+    def test_standby_off_does_not_mask_worker_failure(self):
+        last = self.line(10, 20)[:-1] + ', "standbyMissing":null}'
+        lines = [self.line(40, 20), last]
+        self.assertEqual(c.worker_health(lines, self.now)["state"], "critical")
+        self.assertEqual(c.standby_health(lines, self.now)["state"], "warning")
 
     def test_limits(self):
         self.assertEqual(c.usage("CPU", 89, 90)["state"], "ok")
