@@ -37,6 +37,7 @@ const targets: SearchTarget[] = [
   { label: "Stats", href: "/admin/stats", keywords: "stats landing numbers" },
   { label: "Fraud Detection", href: "/admin/fraud", keywords: "fraud flags duplicate" },
   { label: "Notifications", href: "/admin/notifications", keywords: "notifications alerts" },
+  { label: "Master Guide", href: "/admin/master-guide", keywords: "handbook training onboarding workflow terminal buyer manual documentation" },
   { label: "Page Directory", href: "/admin/page-directory", keywords: "pages website directory routes site map redesign", roles: ["super_admin"] },
   { label: "Infrastructure Health", href: "/admin/infrastructure-health", keywords: "monitor risk worker oracle alerts server database feed prices", roles: ["super_admin"] },
   { label: "Roles & Permissions", href: "/admin/roles", keywords: "roles admins permissions" },
