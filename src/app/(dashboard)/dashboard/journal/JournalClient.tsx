@@ -139,7 +139,7 @@ export function JournalClient() {
     const ids = list.map((a) => a.terminal_account_id).filter(Boolean) as string[];
     const [{ data: tr }, { data: en }] = await Promise.all([
       ids.length
-        ? supabase.from("trades").select("id, account_id, symbol, direction, volume, open_price, close_price, open_time, close_time, net_pnl, reason").in("account_id", ids).order("close_time", { ascending: false }).limit(2000)
+        ? supabase.from("trades").select("id, account_id, symbol, direction, volume, open_price, close_price, open_time, close_time, net_pnl, reason").in("account_id", ids).eq("is_demo",false).order("close_time", { ascending: false }).limit(2000)
         : Promise.resolve({ data: [] as Trade[] }),
       supabase.from("journal_entries").select("*").eq("user_id", s.user.id).order("entry_date", { ascending: false }).limit(2000),
     ]);
@@ -279,6 +279,7 @@ export function JournalClient() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageTitle lead="Trading" fade="journal" lede="Every closed trade lands here on its own. Add the setup and what you would do differently, and the journal shows you where your results come from.">
+        <a href="/dashboard/insights" className={cn(btn.light,btn.sm)}>Account analysis</a>
         <button type="button" onClick={() => setEditing({ entry: blank() })} className={cn(btn.ink, btn.sm)}>
           <Plus className="h-4 w-4" /> Add a note
         </button>

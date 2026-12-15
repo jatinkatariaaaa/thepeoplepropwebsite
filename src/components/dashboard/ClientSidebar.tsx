@@ -40,6 +40,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "Trading",
     items: [
       { icon: Home, label: "Accounts", href: "/dashboard" },
+      { icon: History, label: "Trader Insights", href: "/dashboard/insights", badge: "NEW" },
       { icon: BookOpenText, label: "Journal", href: "/dashboard/journal", badge: "NEW" },
       { icon: Calculator, label: "Tools", href: "/dashboard/tools" },
       { icon: CalendarDays, label: "Calendar", href: "/dashboard/calendar" },

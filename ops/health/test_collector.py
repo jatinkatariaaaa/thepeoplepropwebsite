@@ -19,11 +19,17 @@ class MonitorTests(unittest.TestCase):
         first = self.line(40, 20)
         for row, state in [
             (self.line(10, 35), "ok"), (self.line(10, 20), "critical"),
-            (self.line(10, 35, 1), "critical"), (self.line(10, 35, 0, ["EURUSD"]), "warning"),
+            (self.line(10, 35, 1), "critical"), (self.line(10, 35, 0, ["EURUSD"]), "critical"),
         ]:
             self.assertEqual(c.worker_health([first, "invalid", row], self.now)["state"], state)
         self.assertEqual(c.worker_health([first], self.now)["state"], "critical")
         self.assertEqual(c.worker_health([self.line(120, 10), self.line(80, 20)], self.now)["state"], "critical")
+
+    def test_standby(self):
+        for key, value, state in [("backup", ["XAUUSD"], "warning"), ("standbyMissing", None, "warning"),
+                                  ("standbyMissing", ["EURUSD"], "warning"), ("standbyMissing", [], "ok")]:
+            row = self.line(10, 35)[:-1] + ', "' + key + '": ' + json.dumps(value) + '}'
+            self.assertEqual(c.worker_health([self.line(40, 20), row], self.now)["state"], state)
 
     def test_limits(self):
         self.assertEqual(c.usage("CPU", 89, 90)["state"], "ok")

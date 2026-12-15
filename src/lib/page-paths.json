@@ -50,6 +50,7 @@
   "(dashboard)/dashboard/certificates/page.tsx",
   "(dashboard)/dashboard/competitions/page.tsx",
   "(dashboard)/dashboard/contest/page.tsx",
+  "(dashboard)/dashboard/insights/page.tsx",
   "(dashboard)/dashboard/journal/page.tsx",
   "(dashboard)/dashboard/leaderboard/page.tsx",
   "(dashboard)/dashboard/new-challenge/page.tsx",
@@ -87,5 +88,6 @@
   "(site)/tools/page.tsx",
   "(site)/v2/page.tsx",
   "(site)/verify/[id]/page.tsx",
-  "auth/reset-password/page.tsx"
+  "auth/reset-password/page.tsx",
+  "performance/[token]/page.tsx"
 ]
