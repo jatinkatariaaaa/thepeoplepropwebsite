@@ -5,6 +5,7 @@ import Link from "@/components/IntentLink";
 import { useAdminRole } from "@/lib/admin-context";
 import { canView } from "../customers/model";
 import { ArrowLeft, BadgeCheck, CheckCircle2, Inbox, LifeBuoy, MessageSquarePlus, RotateCcw, Search, Send, UserRound, X, XCircle } from "lucide-react";
+import { Check, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Chip, Empty, PageTitle, Panel, PanelHead, SelectChevron, Spinner, btn, field, fieldLabel, selectField, type Tone } from "@/components/dashboard/glass";
@@ -43,6 +44,20 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 function showInUrl(id: string | null) {
   const path = id ? `/admin/tickets/${id}` : "/admin/tickets";
   if (window.location.pathname !== path) window.history.replaceState(window.history.state, "", path);
+}
+
+function Receipt({ at, bubble = false }: { at?: string | null; bubble?: boolean }) {
+  const Icon = at ? CheckCheck : Check;
+  return (
+    <span
+      title={at ? "First viewed by the trader · " + new Date(at).toLocaleString() : "Sent · No confirmed view yet"}
+      className={cn("inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium",
+        bubble ? (at ? "text-[#ceff50]" : "text-white/75") : (at ? "text-emerald-700" : "text-[var(--g-muted-ink)]"))}
+    >
+      <Icon className="size-4" aria-hidden />
+      {at ? (bubble ? "Read · " + stamp(at) : "Read") : "Sent"}
+    </span>
+  );
 }
 
 export function SupportDesk({ initialId = null }: { initialId?: string | null }) {
@@ -234,6 +249,7 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
                       {t.preview ? <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-[var(--g-muted-ink)]">{t.preview}</span> : null}
                       <span className="mt-2 flex flex-wrap items-center gap-1.5">
                         <Chip tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Chip>
+                        {t.last_sender === "admin" && t.last_reply_read_at !== undefined ? <Receipt at={t.last_reply_read_at} /> : null}
                         {t.priority === "high" || t.priority === "urgent" ? <Chip tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABEL[t.priority]}</Chip> : null}
                         {t.last_sender === "user" && (t.status === "open" || t.status === "in_progress") ? (
                           <span className="text-[11.5px] font-medium text-amber-700">Waiting on us</span>
@@ -390,6 +406,7 @@ function Thread({
                   <p className={cn("mt-1.5 text-[11px]", team ? "text-white/50" : "text-[var(--g-muted-ink)]")}>
                     {team ? `${m.sender_name ? `${m.sender_name} · ` : ""}TPP Support` : user?.name || "Trader"} · {stamp(m.created_at)}
                   </p>
+                  {team && <div className="mt-1 flex justify-end"><Receipt at={m.trader_read_at} bubble /></div>}
                 </div>
               </div>
             );

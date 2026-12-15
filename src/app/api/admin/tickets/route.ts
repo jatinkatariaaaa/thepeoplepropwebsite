@@ -61,20 +61,23 @@ export async function GET(request: Request) {
         ? supabaseAdmin.from("profiles").select("id, display_name, first_name, last_name").in("id", userIds)
         : Promise.resolve({ data: [] as { id: string; display_name: string | null; first_name: string | null; last_name: string | null }[] }),
       ids.length
-        ? supabaseAdmin.from("ticket_messages").select("ticket_id, message, created_at").in("ticket_id", ids).order("created_at", { ascending: false }).limit(ids.length * 8)
-        : Promise.resolve({ data: [] as { ticket_id: string; message: string; created_at: string }[] }),
+        ? supabaseAdmin.from("ticket_messages").select("ticket_id, message, created_at, sender_role, trader_read_at").in("ticket_id", ids).order("created_at", { ascending: false }).limit(ids.length * 8)
+        : Promise.resolve({ data: [] as { ticket_id: string; message: string; created_at: string; sender_role: string; trader_read_at: string | null }[] }),
     ]);
 
     const nameOf = new Map(
       (profiles.data ?? []).map((p) => [p.id, p.display_name?.trim() || [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || null]),
     );
-    const previewOf = new Map<string, string>();
-    for (const m of messages.data ?? []) if (!previewOf.has(m.ticket_id)) previewOf.set(m.ticket_id, m.message.slice(0, 160));
+    const previewOf = new Map<string, { body: string; receipt?: string | null }>();
+    for (const m of messages.data ?? []) if (!previewOf.has(m.ticket_id)) {
+      previewOf.set(m.ticket_id, { body: m.message.slice(0, 160), receipt: m.sender_role === "admin" ? m.trader_read_at : undefined });
+    }
 
     const tickets: DeskTicket[] = rows.map((t) => ({
       ...t,
       user_name: t.user_id ? (nameOf.get(t.user_id) ?? null) : null,
-      preview: previewOf.get(t.id) ?? null,
+      preview: previewOf.get(t.id)?.body ?? null,
+      last_reply_read_at: t.last_sender === "admin" ? previewOf.get(t.id)?.receipt : undefined,
     }));
 
     const counts = Object.fromEntries(DESK_VIEWS.map((d, i) => [d.key, counted[i].count ?? 0])) as Record<DeskView, number>;

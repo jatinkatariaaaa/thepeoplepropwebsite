@@ -34,7 +34,7 @@ export async function loadTicket(id: string) {
   const t = ticket as TicketRow;
 
   const [messages, profile, accounts, tickets, activations] = await Promise.all([
-    supabaseAdmin.from("ticket_messages").select("id, sender_id, sender_role, message, created_at").eq("ticket_id", id).order("created_at", { ascending: true }),
+    supabaseAdmin.from("ticket_messages").select("id, sender_id, sender_role, message, created_at, trader_read_at").eq("ticket_id", id).order("created_at", { ascending: true }),
     t.user_id
       ? supabaseAdmin.from("profiles").select("id, email, display_name, first_name, last_name, kyc_status, status, created_at").eq("id", t.user_id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -57,6 +57,7 @@ export async function loadTicket(id: string) {
     sender_role: m.sender_role,
     message: m.message,
     created_at: m.created_at,
+    trader_read_at: m.trader_read_at,
     sender_name: m.sender_role === "admin" && m.sender_id ? (staffName.get(m.sender_id) ?? null) : null,
   }));
 
