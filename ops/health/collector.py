@@ -30,7 +30,7 @@ def parse_date(raw):
     return dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
 
 
-def worker_health(lines, now):
+def cycle_reports(lines):
     rows = []
     for line in lines:
         try:
@@ -41,6 +41,11 @@ def worker_health(lines, now):
             rows.append((parse_date(stamp[:19]+"Z"), obj))
         except (ValueError, TypeError):
             continue
+    return rows
+
+
+def worker_health(lines, now):
+    rows = cycle_reports(lines)
     label = "Risk worker"
     if len(rows) < 2 or not 0 <= (now - rows[-1][0]).total_seconds() < 75:
         return check(label, "No recent pair of cycle reports", "critical")
@@ -54,24 +59,35 @@ def worker_health(lines, now):
                      else "Cycles stopped", "critical")
     if last.get("missing"):
         return check(label, "Missing marks · " + ", ".join(last["missing"])[:100], "critical")
+    return check(label, f'+{delta} cycles · {last["fresh"]} fresh symbols')
+
+
+def standby_health(lines, now):
+    rows = cycle_reports(lines)
+    label = "Backup feed"
+    if not rows or not 0 <= (now - rows[-1][0]).total_seconds() < 75:
+        return check(label, "Waiting for worker report", "unknown")
+    last = rows[-1][1]
     if last.get("backup"):
         return check(label, "On backup · " + ", ".join(last["backup"])[:100], "warning")
-    if "standbyMissing" in last:
-        pending = last["standbyMissing"]
-        if pending is None:
-            return check(label, f"+{delta} cycles · standby off", "warning")
-        if pending:
-            return check(label, "Standby gap · " + ", ".join(pending)[:100], "warning")
-    return check(label, f'+{delta} cycles · {last["fresh"]} fresh symbols',
-                 "warning" if last["missing"] else "ok")
+    if "standbyMissing" not in last:
+        return check(label, "Standby status unavailable", "unknown")
+    pending = last["standbyMissing"]
+    if pending is None:
+        return check(label, "Standby off · primary feeds only", "warning")
+    if pending:
+        return check(label, "Standby gap · " + ", ".join(pending)[:100], "warning")
+    return check(label, "Configured open-market subscriptions ready")
 
 
 def worker():
     if run("/usr/bin/docker", "inspect", "-f", "{{.State.Status}}", WORKER) != "running":
-        return check("Risk worker", "Container stopped", "critical")
+        return {"worker": check("Risk worker", "Container stopped", "critical"),
+                "standby": check("Backup feed", "Worker stopped", "unknown")}
     lines = run("/usr/bin/docker", "logs", "--timestamps", "--since", "150s",
                 "--tail", "120", WORKER).splitlines()
-    return worker_health(lines, dt.datetime.now(UTC))
+    now = dt.datetime.now(UTC)
+    return {"worker": worker_health(lines, now), "standby": standby_health(lines, now)}
 
 
 def cutoff():
@@ -171,13 +187,15 @@ def collect():
         for fn, label, job in jobs:
             try:
                 value = job.result()
-                if fn == services:
+                if fn in (services, worker):
                     checks.update(value)
                 else:
                     checks[fn.__name__] = value
             except Exception:
                 key = "status" if fn == services else fn.__name__
                 checks[key] = check(label, "Could not complete check", "critical")
+                if fn == worker:
+                    checks["standby"] = check("Backup feed", "Worker unavailable", "unknown")
                 if fn == services:
                     for k, name in [("auth", "Supabase Auth"), ("data", "Database API"),
                                     ("payments", "NOWPayments")]:
