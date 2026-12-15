@@ -12,6 +12,10 @@ import { BROADCASTS_PATH } from "@/lib/broadcasts";
 type SearchTarget = { label: string; href: string; keywords: string; roles?: AdminRole[] };
 
 const targets: SearchTarget[] = [
+  { label: "Live Business Analytics", href: "/admin/analytics", keywords: "analytics operations", roles: ["super_admin"] },
+  { label: "Live Traders Monitor", href: "/admin/traders", keywords: "traders operations", roles: ["super_admin"] },
+  { label: "Maintenance Mode", href: "/admin/maintenance", keywords: "maintenance operations", roles: ["super_admin"] },
+  { label: "Emergency Controls", href: "/admin/emergency", keywords: "emergency operations", roles: ["super_admin"] },
   { label: "Overview", href: "/admin", keywords: "overview dashboard home revenue" },
   { label: "Users", href: "/admin/users", keywords: "users traders profiles suspend" },
   { label: "Customer 360", href: "/admin/customers", keywords: "customers crm profiles history follow-ups notes trader activity", roles: ["super_admin","support","finance"] },
@@ -43,7 +47,7 @@ const targets: SearchTarget[] = [
   { label: "Reports", href: "/admin/reports", keywords: "reports export csv" },
   { label: "API Logs", href: "/admin/api-logs", keywords: "api logs" },
   { label: "Settings", href: "/admin/settings", keywords: "settings branding seo security" },
-  { label: "Audit Logs", href: "/admin/audit", keywords: "audit log history" },
+  { label: "Admin Activity History", href: "/admin/audit", keywords: "audit log history changes", roles: ["super_admin"] },
 ];
 
 export function AdminHeader() {

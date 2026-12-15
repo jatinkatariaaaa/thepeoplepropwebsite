@@ -79,6 +79,15 @@ const sections: NavSection[] = [
     ],
   },
   {
+    title: "OPERATIONS",
+    items: [
+      { icon: BarChart3, label: "Live Business Analytics", href: "/admin/analytics" },
+      { icon: Activity, label: "Live Traders Monitor", href: "/admin/traders" },
+      { icon: Settings, label: "Maintenance Mode", href: "/admin/maintenance" },
+      { icon: ShieldAlert, label: "Emergency Controls", href: "/admin/emergency" },
+    ],
+  },
+  {
     title: "COMPLIANCE",
     items: [
       { icon: ShieldCheck, label: "KYC", href: "/admin/kyc" },
@@ -131,7 +140,7 @@ const sections: NavSection[] = [
       { icon: TrendingUp, label: "Reports", href: "/admin/reports" },
       { icon: Activity, label: "API Logs", href: "/admin/api-logs" },
       { icon: Settings, label: "Settings", href: "/admin/settings" },
-      { icon: ScrollText, label: "Audit Logs", href: "/admin/audit" },
+      { icon: ScrollText, label: "Admin Activity History", href: "/admin/audit" },
     ],
   },
 ];
