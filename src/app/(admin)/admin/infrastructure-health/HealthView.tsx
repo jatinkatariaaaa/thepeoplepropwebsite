@@ -15,7 +15,7 @@ type Incident = { id: string; label: string; detail: string; severity: string; o
 const groups = [
   { title: "Trading & risk", icon: Activity, keys: ["terminal", "worker", "cutoff"] },
   { title: "Market data", icon: ChartNoAxesCombined, keys: ["EURUSD", "USDJPY", "XAUUSD", "BTC/USD", "ETH/USD"] },
-  { title: "Website & services", icon: Cloud, keys: ["site", "auth", "data", "payments", "status"] },
+  { title: "Vercel endpoints & Supabase", icon: Cloud, keys: ["site", "auth", "data", "payments", "status"] },
   { title: "Oracle VM", icon: Server, keys: ["monitor", "cpu", "memory", "disk"] },
 ];
 const labels = { ok: "Healthy", critical: "Critical", warning: "Warning", paused: "Paused", unknown: "Unknown" };
@@ -34,7 +34,7 @@ function Metric({ reading }: { reading: Reading }) {
   return (
     <div className="flex items-center justify-between gap-2 px-5 py-3.5 sm:px-6">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">{reading.label}</p>
+        <p className="text-sm font-semibold">{["Website","Trading terminal"].includes(reading.label)?"Vercel · "+reading.label:reading.label}</p>
         <p className="mt-0.5 text-[13px] tabular-nums text-[var(--g-muted-ink)]">{reading.detail}</p>
         {reading.percent != null && (
           <div className="mt-2 h-1.5 max-w-64 overflow-hidden rounded-full bg-black/[.07]">

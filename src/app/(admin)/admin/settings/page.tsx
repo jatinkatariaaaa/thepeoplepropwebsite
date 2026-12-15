@@ -174,19 +174,15 @@ export default function AdminSettingsPage() {
                   <div className="flex items-center justify-between p-4 bg-[var(--paper-2)] rounded-xl border border-[var(--border)] max-w-md">
                     <div>
                       <h3 className="font-bold text-[var(--ink-950)]">Maintenance Mode</h3>
-                      <p className="text-sm text-[var(--ink-500)]">Disable public access to the website temporarily.</p>
+                      <p className="text-sm text-[var(--ink-500)]">Schedule checkout or trading pauses and advance notices.</p>
                     </div>
-                    <button onClick={() => handleToggle("maintenance_mode")} className="relative inline-flex items-center cursor-pointer">
-                      <div className={`w-11 h-6 rounded-full transition-colors ${formData.maintenance_mode === "true" ? "bg-red-500" : "bg-gray-200"}`}>
-                        <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform ${formData.maintenance_mode === "true" ? "translate-x-5" : "translate-x-0.5"} mt-0.5`} />
-                      </div>
-                    </button>
+                    <a href="/admin/maintenance" className="font-semibold underline">Schedule</a>
                   </div>
                 </div>
               </div>
               <div className="pt-4 border-t border-[var(--border)] flex justify-end">
                 <button
-                  onClick={() => handleSave("general", ["company_name", "timezone", "currency", "maintenance_mode"])}
+                  onClick={() => handleSave("general", ["company_name", "timezone", "currency"])}
                   disabled={saving}
                   className="flex items-center gap-2 px-6 py-2.5 bg-[var(--ink-950)] text-white rounded-xl font-bold hover:bg-black transition-colors disabled:opacity-50"
                 >

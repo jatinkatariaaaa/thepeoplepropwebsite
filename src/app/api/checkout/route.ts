@@ -32,6 +32,14 @@ export async function POST(request: Request) {
     const user = await getSessionUser(request);
     if (!user) return NextResponse.json({ error: "Please sign in to continue." }, { status: 401 });
 
+    // Gate new checkout requests only. Provider callbacks settle independently.
+    const now = new Date().toISOString();
+    const { data: window, error: windowError } = await supabaseAdmin.from("ops_windows")
+      .select("ends_at,reason").in("scope", ["both", "checkout"]).is("cancelled_at", null)
+      .lte("starts_at", now).gt("ends_at", now).limit(1).maybeSingle();
+    if (windowError) return NextResponse.json({ error: "Unable to confirm checkout availability. Please retry." }, { status: 503 });
+    if (window) return NextResponse.json({ error: "Checkout is under maintenance until " +
+      new Date(window.ends_at).toLocaleString("en-GB", { timeZone: "Asia/Kolkata" }) + " IST. " + window.reason }, { status: 503 });
     let body = await request.json();
     if (body.kind === "activation") return await activation(user, body);
     if (body.reward === "contest") return await contestReward(request, user, body);
