@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { logAudit, requireRole } from "@/lib/admin-auth";
 import { provisionNextPhase } from "@/lib/account-provisioning";
+import { ActivationError, reopenActivation } from "@/lib/activation-reopen";
 
 const fail = (error: unknown) => {
   const message = (error as Error).message || "Internal server error";
@@ -72,12 +73,15 @@ export async function POST(request: Request) {
         await audit("reset_extended", String(body.id), { hours });
         return NextResponse.json({ success: true });
       }
-      // Reopen or lengthen the window to pay an Access fee.
+      // Reopen or lengthen the window to pay an Access fee; the trader gets a dashboard notification.
       case "extend_activation": {
-        const { error } = await supabaseAdmin.from("trading_accounts").update({ activation_due_at: until }).eq("id", body.accountId).eq("status", "passed");
-        if (error) throw error;
-        await audit("activation_extended", String(body.accountId), { hours });
-        return NextResponse.json({ success: true });
+        try {
+          const result = await reopenActivation({ accountId: String(body.accountId || ""), hours, admin, request });
+          return NextResponse.json({ success: true, ...result });
+        } catch (error) {
+          if (error instanceof ActivationError) return NextResponse.json({ error: error.message }, { status: error.status });
+          throw error;
+        }
       }
       // Issue the funded account without the fee (goodwill, or a fee settled outside the gateway).
       case "activate": {
