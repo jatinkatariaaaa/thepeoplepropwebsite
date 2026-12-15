@@ -52,6 +52,16 @@ def worker_health(lines, now):
         # A pause is still visible. A stalled worker can affect crypto too.
         return check(label, "Cycles stopped · waiting for quotes" if last["missing"]
                      else "Cycles stopped", "critical")
+    if last.get("missing"):
+        return check(label, "Missing marks · " + ", ".join(last["missing"])[:100], "critical")
+    if last.get("backup"):
+        return check(label, "On backup · " + ", ".join(last["backup"])[:100], "warning")
+    if "standbyMissing" in last:
+        pending = last["standbyMissing"]
+        if pending is None:
+            return check(label, f"+{delta} cycles · standby off", "warning")
+        if pending:
+            return check(label, "Standby gap · " + ", ".join(pending)[:100], "warning")
     return check(label, f'+{delta} cycles · {last["fresh"]} fresh symbols',
                  "warning" if last["missing"] else "ok")
 

@@ -13,7 +13,7 @@ type Snapshot = { checks: Record<string, Reading>; sampled_at: string | null; ev
 type Incident = { id: string; label: string; detail: string; severity: string; opened_at: string; resolved_at: string | null };
 
 const groups = [
-  { title: "Trading & risk", icon: Activity, keys: ["terminal", "worker", "cutoff"] },
+  { title: "Trading & risk", icon: Activity, keys: ["terminal", "worker", "writer", "rollover", "exposure", "cutoff"] },
   { title: "Market data", icon: ChartNoAxesCombined, keys: ["EURUSD", "USDJPY", "XAUUSD", "BTC/USD", "ETH/USD"] },
   { title: "Website & services", icon: Cloud, keys: ["site", "auth", "data", "payments", "status"] },
   { title: "Oracle VM", icon: Server, keys: ["monitor", "cpu", "memory", "disk"] },
@@ -71,7 +71,7 @@ export default function HealthView({ snapshot, incidents, renderedAt }: {
   const lost = !snapshot?.sampled_at || now - Date.parse(snapshot.sampled_at) > 180000;
   const panels = groups.map(group => ({ ...group, rows: group.keys.map(key => {
     const item = snapshot?.checks[key];
-    if (!item || stale || (lost && key !== "monitor" && group.title !== "Market data") || now - Date.parse(item.at) > 180000) {
+    if (!item || stale || (lost && !["monitor","writer","rollover","exposure"].includes(key) && group.title !== "Market data") || now - Date.parse(item.at) > 180000) {
       return { label: item?.label ?? key, detail: "No current data", state: "unknown" as const, at: "" };
     }
     return item;
@@ -130,7 +130,7 @@ export default function HealthView({ snapshot, incidents, renderedAt }: {
       </Panel>
       <div className="mt-5 flex items-start gap-3 px-2 text-[13px] leading-6 text-[var(--g-muted-ink)]">
         <Bell size={17} className="mt-1 shrink-0" />
-        <p>Two failed checks trigger an admin alert. Two successful checks confirm recovery. A missing Oracle sample triggers an alert after three minutes. Quote age is measured at the database check. The stale threshold is 45 seconds. Resource warnings start at 90% CPU or memory and 85% disk usage.</p>
+        <p>Two failed checks trigger an admin alert. Two successful checks confirm recovery. A missing Oracle sample triggers an alert after three minutes. Quote age is measured at the database check. Core feed alerts use 45 seconds. Entry protection and open exposure use 20 seconds. Daily reset checks allow 90 seconds after 5 pm New York. Resource warnings start at 90% CPU or memory and 85% disk usage.</p>
       </div>
     </div>
   );

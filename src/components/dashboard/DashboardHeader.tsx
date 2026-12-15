@@ -12,6 +12,7 @@ import { btn } from "./glass";
 
 const searchTargets = [
   { label: "Accounts", href: "/dashboard", keywords: "home overview dashboard accounts" },
+  { label: "Trader Insights", href: "/dashboard/insights", keywords: "performance health risk calendar trading progress achievements badges profile" },
   { label: "Journal", href: "/dashboard/journal", keywords: "journal trades notes review setups mistakes" },
   { label: "Tools", href: "/dashboard/tools", keywords: "tools calculator position size risk lot pip loss limit" },
   { label: "Payouts", href: "/dashboard/payouts", keywords: "payouts withdraw money stipend rewards" },

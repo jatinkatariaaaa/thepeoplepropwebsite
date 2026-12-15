@@ -26,6 +26,7 @@ const names: Record<string, string> = {
   "/dashboard/contest": "Referral contest",
   "/dashboard/new-challenge": "New account checkout",
   "/dashboard": "Trader dashboard",
+  "/dashboard/insights": "Trader insights",
   "/dashboard/calendar": "Economic calendar",
   "/admin": "Admin overview",
   "/admin/customers": "Customer 360",
@@ -48,6 +49,7 @@ const names: Record<string, string> = {
 };
 
 const records: Record<string, [string, string, string]> = {
+  "/performance/[token]": ["Shared performance profile", "/dashboard/insights", "Manage sharing"],
   "/verify/[id]": ["Certificate verification", "/admin/certificates", "Find certificate"],
   "/admin/trading/accounts/[id]": ["Trading account details", "/admin/trading/accounts", "Choose account"],
   "/admin/customers/[id]": ["Customer 360 profile", "/admin/customers", "Choose customer"],
