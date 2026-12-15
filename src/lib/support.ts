@@ -52,6 +52,7 @@ export type TicketMessage = {
   message: string;
   created_at: string;
   /** admin replies: the team member's first name, when known */
+  trader_read_at?: string | null;
   sender_name?: string | null;
 };
 
@@ -59,6 +60,7 @@ export type TicketMessage = {
 export type DeskTicket = TicketRow & {
   user_name: string | null;
   preview: string | null;
+  last_reply_read_at?: string | null;
 };
 
 export type DeskView = "needs_reply" | "waiting" | "active" | "resolved" | "closed" | "all";

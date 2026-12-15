@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useReadReceipts } from "./use-read-receipts";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, LifeBuoy, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ type Ticket = {
   last_sender: Sender | null;
   user_unread: boolean | null;
 };
-type Message = { id: string; sender_role: Sender; message: string; created_at: string };
+type Message = { id: string; trader_read_at?: string | null; sender_role: Sender; message: string; created_at: string };
 
 const TICKET_FIELDS = "id, subject, status, priority, created_at, updated_at, last_message_at, last_sender, user_unread";
 
@@ -51,6 +52,7 @@ export function SupportClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const thread = useRef<HTMLDivElement>(null);
+  const currentTicket = useRef<string | null>(null);
   const activeId = active?.id ?? null;
 
   const scrollDown = (smooth = false) => requestAnimationFrame(() => thread.current?.scrollTo({ top: thread.current.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
@@ -63,20 +65,19 @@ export function SupportClient() {
   }, []);
 
   const fetchMessages = useCallback(async (ticketId: string) => {
-    const { data } = await supabase.from("ticket_messages").select("id, sender_role, message, created_at").eq("ticket_id", ticketId).order("created_at");
+    const { data } = await supabase.from("ticket_messages").select("id, sender_role, message, created_at, trader_read_at").eq("ticket_id", ticketId).order("created_at");
     return (data ?? []) as Message[];
   }, []);
 
-  /** Mark the ticket read, locally and in the database. */
-  const markSeen = useCallback(async (t: Ticket) => {
-    if (!t.user_unread) return;
-    setTickets((prev) => prev.map((x) => (x.id === t.id ? { ...x, user_unread: false } : x)));
-    setActive((a) => (a?.id === t.id ? { ...a, user_unread: false } : a));
-    await supabase.rpc("support_ticket_seen", { p_ticket: t.id });
+  const clearBadge = useCallback((id: string) => {
+    setTickets((prev) => prev.map((x) => x.id === id ? { ...x, user_unread: false } : x));
+    setActive((a) => a?.id === id ? { ...a, user_unread: false } : a);
   }, []);
+  useReadReceipts(thread, activeId, messages, clearBadge);
 
   const open = useCallback(
     async (t: Ticket) => {
+      currentTicket.current = t.id;
       setActive(t);
       setComposing(false);
       setError(null);
@@ -85,15 +86,17 @@ export function SupportClient() {
       url.searchParams.set("ticket", t.id);
       url.searchParams.delete("new");
       window.history.replaceState(window.history.state, "", url);
-      setMessages(await fetchMessages(t.id));
+      const rows = await fetchMessages(t.id);
+      if (currentTicket.current !== t.id) return;
+      setMessages(rows);
       scrollDown();
-      void markSeen(t);
     },
-    [fetchMessages, markSeen],
+    [fetchMessages],
   );
 
   const startNew = () => {
     setComposing(true);
+    currentTicket.current = null;
     setActive(null);
     setError(null);
     const url = new URL(window.location.href);
@@ -109,6 +112,7 @@ export function SupportClient() {
   };
 
   const back = () => {
+    currentTicket.current = null;
     setActive(null);
     const url = new URL(window.location.href);
     url.searchParams.delete("ticket");
@@ -153,19 +157,19 @@ export function SupportClient() {
       const rows = await fetchTickets(user.id);
       if (!activeId) return;
       const fresh = rows.find((t) => t.id === activeId);
-      if (!fresh) return;
+      if (!fresh || currentTicket.current !== activeId) return;
       setActive((a) => (a?.id === fresh.id ? { ...a, ...fresh } : a));
       const latest = await fetchMessages(activeId);
+      if (currentTicket.current !== activeId) return;
       setMessages((prev) => {
-        if (latest.length === prev.length) return prev;
-        scrollDown(true);
+        if (latest.length === prev.length && latest.every((row, i) => row.id === prev[i].id && row.message === prev[i].message && row.trader_read_at === prev[i].trader_read_at)) return prev;
+        if (latest.length > prev.length) scrollDown(true);
         return latest;
       });
-      void markSeen(fresh);
     };
     const timer = setInterval(() => void tick(), 15000);
     return () => clearInterval(timer);
-  }, [user, activeId, fetchTickets, fetchMessages, markSeen]);
+  }, [user, activeId, fetchTickets, fetchMessages]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,6 +209,7 @@ export function SupportClient() {
       .select("id, sender_role, message, created_at")
       .single();
     setBusy(false);
+    if (currentTicket.current !== active.id) return;
     if (err || !data) return setError(err?.message || "Could not send the message.");
     setError(null);
     setMessages((prev) => [...prev, data as Message]);
@@ -213,7 +218,7 @@ export function SupportClient() {
     // the ticket moves to "waiting for support" (and reopens if it was resolved)
     const rows = await fetchTickets(user.id);
     const fresh = rows.find((t) => t.id === active.id);
-    if (fresh) setActive(fresh);
+    if (fresh && currentTicket.current === fresh.id) setActive(fresh);
   };
 
   if (loading) {
@@ -316,7 +321,7 @@ export function SupportClient() {
               <div ref={thread} className="flex-1 space-y-3 overflow-y-auto p-5 [scrollbar-width:thin]">
                 {messages.map((m) => (
                   <div key={m.id} className={cn("flex", m.sender_role === "user" ? "justify-end" : "justify-start")}>
-                    <div className={cn("max-w-[85%] rounded-[20px] px-4 py-3", m.sender_role === "user" ? "rounded-br-[6px] bg-[var(--g-ink)] text-white" : "rounded-bl-[6px] bg-black/[0.05] text-[var(--g-ink)]")}>
+                    <div data-unseen-reply={m.sender_role === "admin" && !m.trader_read_at ? m.id : undefined} className={cn("max-w-[85%] rounded-[20px] px-4 py-3", m.sender_role === "user" ? "rounded-br-[6px] bg-[var(--g-ink)] text-white" : "rounded-bl-[6px] bg-black/[0.05] text-[var(--g-ink)]")}>
                       <p className="text-[14px] leading-relaxed break-words whitespace-pre-wrap">{m.message}</p>
                       <p className={cn("mt-1.5 text-[11px]", m.sender_role === "user" ? "text-white/50" : "text-[var(--g-muted-ink)]")}>
                         {m.sender_role === "admin" ? "TPP Support · " : ""}
