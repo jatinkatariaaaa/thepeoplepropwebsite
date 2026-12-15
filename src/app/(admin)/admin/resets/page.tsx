@@ -56,7 +56,8 @@ export default function AdminResetsPage() {
     const data = await res.json();
     setBusy(false);
     if (!res.ok) return toast.error(data.error || "That did not work");
-    toast.success(done);
+    if (data.messaged === null) toast.warning("The window was moved, but the trader could not be notified. Tell them from the Support desk.");
+    else toast.success(done);
     void load();
   };
 
@@ -191,7 +192,7 @@ export default function AdminResetsPage() {
                         <Chip tone={late ? "red" : "amber"}>{late ? "Window closed" : `Due ${when(a.activation_due_at)}`}</Chip>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" disabled={busy} onClick={() => void act({ action: "extend_activation", accountId: a.id, hours: 48 }, "Window extended by 48 hours")} className={cn(btn.light, btn.sm, "h-9! text-[12.5px]!")}>
+                        <button type="button" disabled={busy} onClick={() => void act({ action: "extend_activation", accountId: a.id, hours: 48 }, "Window set to 48 hours and the trader notified")} className={cn(btn.light, btn.sm, "h-9! text-[12.5px]!")}>
                           Give 48h more
                         </button>
                         <button

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { DeskUser, TicketMessage, TicketRow } from "@/lib/support";
+import { pendingActivations } from "@/lib/activation-reopen";
+import type { PendingActivation } from "@/lib/activation-window";
 
 /** Server side of the admin Support desk. */
 
@@ -31,13 +33,15 @@ export async function loadTicket(id: string) {
   if (!ticket) return null;
   const t = ticket as TicketRow;
 
-  const [messages, profile, accounts, tickets] = await Promise.all([
+  const [messages, profile, accounts, tickets, activations] = await Promise.all([
     supabaseAdmin.from("ticket_messages").select("id, sender_id, sender_role, message, created_at").eq("ticket_id", id).order("created_at", { ascending: true }),
     t.user_id
       ? supabaseAdmin.from("profiles").select("id, email, display_name, first_name, last_name, kyc_status, status, created_at").eq("id", t.user_id).maybeSingle()
       : Promise.resolve({ data: null }),
     t.user_id ? supabaseAdmin.from("trading_accounts").select("id", { count: "exact", head: true }).eq("user_id", t.user_id) : Promise.resolve({ count: 0 }),
     t.user_id ? supabaseAdmin.from("support_tickets").select("id", { count: "exact", head: true }).eq("user_id", t.user_id) : Promise.resolve({ count: 0 }),
+    // passed Access accounts still waiting for their fee, so the desk can reopen the window from here
+    t.user_id ? pendingActivations(t.user_id).catch(() => [] as PendingActivation[]) : Promise.resolve([] as PendingActivation[]),
   ]);
   if (messages.error) throw messages.error;
 
@@ -70,7 +74,7 @@ export async function loadTicket(id: string) {
       }
     : null;
 
-  return { ticket: t, messages: thread, user };
+  return { ticket: t, messages: thread, user, activations };
 }
 
 /** The admin opened the ticket: clear its "new message" mark for the team. */

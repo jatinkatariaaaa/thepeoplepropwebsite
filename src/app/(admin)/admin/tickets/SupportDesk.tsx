@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import Link from "@/components/IntentLink";
 import { useAdminRole } from "@/lib/admin-context";
 import { canView } from "../customers/model";
-import { ArrowLeft, CheckCircle2, Inbox, LifeBuoy, MessageSquarePlus, RotateCcw, Search, Send, UserRound, X, XCircle } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CheckCircle2, Inbox, LifeBuoy, MessageSquarePlus, RotateCcw, Search, Send, UserRound, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Chip, Empty, PageTitle, Panel, PanelHead, SelectChevron, Spinner, btn, field, fieldLabel, selectField, type Tone } from "@/components/dashboard/glass";
@@ -25,11 +25,12 @@ import {
   type TicketRow,
   type TicketStatus,
 } from "@/lib/support";
+import { accountRef, usd, utcStamp, windowClosed, type PendingActivation } from "@/lib/activation-window";
 
 const STATUS_TONE: Record<TicketStatus, Tone> = { open: "amber", in_progress: "emerald", resolved: "lime", closed: "neutral" };
 const PRIORITY_TONE: Record<TicketPriority, Tone> = { low: "neutral", medium: "neutral", high: "amber", urgent: "red" };
 
-type Detail = { ticket: TicketRow; messages: TicketMessage[]; user: DeskUser | null };
+type Detail = { ticket: TicketRow; messages: TicketMessage[]; user: DeskUser | null; activations?: PendingActivation[] };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
@@ -296,7 +297,7 @@ function Thread({
   onUpdate: (patch: { status?: TicketStatus; priority?: TicketPriority }) => void;
   onSent: (data: Detail) => void;
 }) {
-  const { ticket, messages, user } = detail;
+  const { ticket, messages, user, activations = [] } = detail;
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState<null | "send" | "resolve">(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -427,8 +428,68 @@ function Thread({
         </form>
       </Panel>
 
-      {user ? <TraderCard user={user} /> : null}
+      {user ? (
+        <div className="grid content-start gap-4 self-start">
+          {activations.length ? <ActivationCard ticketId={ticket.id} activations={activations} onSent={onSent} /> : null}
+          <TraderCard user={user} />
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+/** Passed Access accounts of this trader still waiting for their fee: reopen the window and reply in one go. */
+function ActivationCard({ ticketId, activations, onSent }: { ticketId: string; activations: PendingActivation[]; onSent: (data: Detail) => void }) {
+  const { role } = useAdminRole();
+  const canReopen = role === "super_admin" || role === "support";
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const reopen = async (a: PendingActivation) => {
+    if (!window.confirm(`Give account ${accountRef(a.id)} 48 hours from now to pay the ${usd(a.activation_fee)} fee, and reply to the trader on this ticket with the new deadline?`)) return;
+    setBusy(a.id);
+    try {
+      const data = await api<Detail & { messaged: "ticket" | "notification" | null }>(`/api/admin/tickets/${ticketId}/activation`, {
+        method: "POST",
+        body: JSON.stringify({ accountId: a.id, hours: 48 }),
+      });
+      onSent(data);
+      if (data.messaged === "ticket") toast.success("Window set to 48 hours and the reply was sent");
+      else toast.warning("Window set to 48 hours, but the reply could not be sent. Write it to the trader yourself.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't reopen the activation window");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Panel className="self-start overflow-hidden">
+      <PanelHead as="h3" title="Access activation" sub="Passed, fee not yet paid" icon={BadgeCheck} />
+      <ul className="grid gap-2 p-3">
+        {activations.map((a) => {
+          const closed = windowClosed(a.activation_due_at);
+          return (
+            <li key={a.id} className="rounded-[18px] bg-black/[0.035] p-4">
+              <div className="flex items-start justify-between gap-2">
+                <p className="g-num text-[13.5px] font-semibold text-[var(--g-ink)]">
+                  {usd(a.starting_balance)} · {accountRef(a.id)}
+                </p>
+                <Chip tone={closed ? "red" : "amber"}>{closed ? "Window closed" : "Window open"}</Chip>
+              </div>
+              <p className="g-num mt-1 text-[12.5px] text-[var(--g-muted-ink)]">
+                Fee {usd(a.activation_fee)}
+                {a.activation_due_at ? ` · ${closed ? "closed" : "until"} ${utcStamp(a.activation_due_at)}` : ""}
+              </p>
+              {canReopen ? (
+                <button type="button" disabled={busy !== null} onClick={() => void reopen(a)} className={cn(btn.light, btn.sm, "mt-3 h-9! w-full text-[12.5px]!")}>
+                  {busy === a.id ? "Sending…" : closed ? "Reopen 48h & reply" : "Set 48h & reply"}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
   );
 }
 
