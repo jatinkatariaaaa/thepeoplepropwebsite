@@ -4,6 +4,7 @@ import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
+  BookOpen,
   LayoutDashboard,
   ContactRound,
   Users,
@@ -124,6 +125,7 @@ const sections: NavSection[] = [
   {
     title: "SYSTEM",
     items: [
+      { icon: BookOpen, label: "Master Guide", href: "/admin/master-guide" },
       { icon: Files, label: "Page Directory", href: "/admin/page-directory" },
       { icon: HeartPulse, label: "Infrastructure Health", href: "/admin/infrastructure-health" },
       { icon: Shield, label: "Roles & Permissions", href: "/admin/roles" },
@@ -147,7 +149,7 @@ function filterSections(
   if (role === "super_admin") return allSections;
 
   // Build a set of allowed hrefs per role
-  const allowed = new Set<string>();
+  const allowed = new Set<string>(["/admin/master-guide"]);
 
   switch (role) {
     case "finance":

@@ -17,6 +17,7 @@
   "(admin)/admin/fraud/page.tsx",
   "(admin)/admin/infrastructure-health/page.tsx",
   "(admin)/admin/kyc/page.tsx",
+  "(admin)/admin/master-guide/page.tsx",
   "(admin)/admin/notifications/page.tsx",
   "(admin)/admin/orders/page.tsx",
   "(admin)/admin/page-directory/page.tsx",
