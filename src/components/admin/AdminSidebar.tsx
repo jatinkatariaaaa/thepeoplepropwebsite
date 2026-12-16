@@ -211,7 +211,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
   return (
     <>
       {/* Mobile Toggle */}
-      <div className="lg:hidden fixed top-0 left-0 w-full h-16 bg-[#0e1110] z-40 flex items-center justify-between px-4">
+      <div className="lg:hidden fixed top-0 left-0 w-full h-16 bg-white border-b border-[var(--ws-line)] z-40 flex items-center justify-between px-4">
         <div className="flex items-center gap-2.5">
           <img
             src="/images/logo.webp"
@@ -220,14 +220,14 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
             height={32}
             className="h-8 w-8 shrink-0 rounded-lg object-contain"
           />
-          <span className="text-[15px] font-bold text-white tracking-tight">
+          <span className="text-[15px] font-bold text-[var(--ws-ink)] tracking-tight">
             Admin
           </span>
         </div>
         <button
           onClick={() => setIsOpen(!isOpen)}
           aria-label={isOpen ? "Close menu" : "Open menu"}
-          className="p-2 text-white/70 hover:text-white"
+          className="p-2 text-[var(--ws-soft)] hover:text-[var(--ws-ink)]"
         >
           {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
@@ -244,7 +244,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
       {/* Sidebar Content — dark floating panel */}
       <aside
         className={cn(
-          "fixed z-50 flex flex-col bg-[linear-gradient(185deg,#1a1f1e_0%,#141817_45%,#0e1110_100%)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07),0_30px_60px_-30px_rgba(0,0,0,0.6)] transform transition-transform duration-300 ease-in-out",
+          "fixed z-50 flex flex-col bg-[var(--ws-surface)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07),0_30px_60px_-30px_rgba(0,0,0,0.6)] transform transition-transform duration-300 ease-in-out",
           "desk-rail inset-y-0 left-0 w-[240px] lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
@@ -271,7 +271,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
 
           <Link
             href="/dashboard"
-            className="mt-4 flex w-fit items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/60 transition-colors hover:bg-[#cbfb45] hover:text-[#0e1110] hover:border-transparent"
+            className="mt-4 flex w-fit items-center gap-1.5 rounded-full border border-[var(--ws-line)] bg-white/5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/60 transition-colors hover:bg-[#cbfb45] hover:text-[#0e1110] hover:border-transparent"
           >
             User Dashboard <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>

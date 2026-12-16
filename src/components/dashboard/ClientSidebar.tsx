@@ -169,11 +169,11 @@ export function ClientSidebar({ hasPartnerDesk = false, isAdmin = false }: { has
               <Link
                 href="/admin"
                 onClick={() => setIsOpen(false)}
-                className="group mt-2 flex h-11 w-full items-center gap-3 rounded-[14px] bg-[var(--g-ink)] px-3.5 text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_22px_-12px_rgba(14,17,16,0.7)] transition-colors hover:bg-[#232927]"
+                className="group flex h-10 w-full items-center gap-3 rounded-lg bg-[var(--ws-canvas)] px-3.5 text-sm font-semibold text-[var(--ws-accent)] hover:underline"
               >
-                <ShieldCheck className="h-[17px] w-[17px] shrink-0 text-[var(--g-lime)]" strokeWidth={2} />
+                <ShieldCheck className="h-[17px] w-[17px] shrink-0 text-current" strokeWidth={2} />
                 Admin panel
-                <ArrowUpRight className="ml-auto h-4 w-4 text-white/45 transition-colors group-hover:text-white" />
+                <ArrowUpRight className="ml-auto h-4 w-4 text-current" />
               </Link>
             ) : null}
           </div>
@@ -207,7 +207,7 @@ export function ClientSidebar({ hasPartnerDesk = false, isAdmin = false }: { has
                         )}
                         <Icon className={cn("h-[17px] w-[17px] shrink-0 transition-colors", isActive ? "text-[var(--g-lime)]" : "text-black/40 group-hover:text-[var(--g-ink)]")} strokeWidth={1.9} />
                         <span>{item.label}</span>
-                        {item.badge && <span className="ml-auto rounded-full bg-[var(--g-lime)] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#0e1110]">{item.badge}</span>}
+                        {item.badge && <span className="ml-auto rounded-full bg-[var(--g-lime)] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#0e1110]">{item.badge}</span>}
                         {item.href === "/dashboard/support" && supportUnread > 0 ? (
                           <span aria-label={`${supportUnread} new ${supportUnread === 1 ? "reply" : "replies"}`} className="g-num ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[var(--g-emerald)] px-1.5 text-[10.5px] font-bold text-white">
                             {supportUnread}

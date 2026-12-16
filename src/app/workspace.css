@@ -22,71 +22,72 @@ html[data-dash="dark"] .workspace.v2-scope:not(.admin-scope) {
   background: var(--ws-canvas);
 }
 .workspace .desk-rail {
-  background: #101926;
+  background: var(--ws-surface);
   box-shadow: none;
-  color: white;
-  border-right: 1px solid #233042;
+  color: var(--ws-ink);
+  border-right: 1px solid var(--ws-line);
 }
 .workspace .desk-rail > div:first-child {
   padding: 24px 20px 17px;
 }
 .workspace .desk-rail > div:first-child p:first-child {
-  color: #fff;
+  color: var(--ws-ink);
   font-size: 15px;
   font-weight: 650;
 }
 .workspace .desk-rail > div:first-child p + p,
 .workspace .desk-rail nav p {
-  color: #92a1b6;
+  color: var(--ws-soft);
   font-size: 10px;
   letter-spacing: 0.13em;
 }
 .workspace .desk-rail > div:first-child > a {
   border-radius: 7px;
-  background: #202d3e;
-  color: #d1dbe5;
+  background: var(--ws-canvas);
+  color: var(--ws-ink);
 }
 .workspace .desk-rail nav {
   scrollbar-width: thin;
-  scrollbar-color: #314155 transparent;
+  scrollbar-color: var(--ws-line) transparent;
 }
 .workspace .desk-rail nav a {
   border-radius: 9px;
   padding: 10px 13px;
   font-size: 13.5px;
+  gap: 10px;
   font-weight: 500;
 }
 .workspace .desk-rail nav a:not([aria-current]) {
-  color: #c3cdd9;
+  color: var(--ws-soft);
 }
 .workspace .desk-rail nav a:not([aria-current]) > svg {
-  color: #96a7bc;
+  color: var(--ws-soft);
 }
 .workspace .desk-rail nav a:not([aria-current]) > span:not([class*="bg-"]) {
-  color: #c3cdd9;
+  color: var(--ws-soft);
   font-weight: 500;
 }
 .workspace .desk-rail nav a:hover {
-  background: #233144;
+  background: var(--ws-canvas);
 }
 .workspace .desk-rail nav a[aria-current] :is(svg, span),
 .workspace .desk-rail nav a[aria-current] {
-  color: #d0fa6c;
+  color: var(--ws-accent);
 }
 .workspace .desk-rail nav a[aria-current] > .absolute {
-  background: #2a3a3c;
+  background: color-mix(in srgb,var(--ws-1) 11%,var(--ws-surface));
   border-radius: 9px;
-  box-shadow: inset 3px 0 #c9fb46;
+  box-shadow: inset 3px 0 var(--ws-1);
 }
 .workspace .desk-rail nav a[aria-current] > span[class*="bg-"]:not(.absolute) {
   color: #0b2019;
   background: #cdff57;
 }
 .workspace .desk-rail > div:last-child button {
-  color: #bcc9da;
+  color: var(--ws-soft);
 }
 .workspace .desk-rail > div:last-child {
-  border-color: #334256;
+  border-color: var(--ws-line);
 }
 .workspace > div > header {
   background: var(--ws-surface);
@@ -753,11 +754,11 @@ html[data-dash="dark"] .workspace.v2-scope:not(.admin-scope) {
   background: var(--ws-canvas);
 }
 .workspace .desk-rail button[aria-checked="true"] {
-  background: #394961;
-  color: white;
+  background: var(--ws-surface);
+  color: var(--ws-accent);
 }
 .workspace .desk-rail [role="radiogroup"] {
-  background: #1b283b;
+  background: var(--ws-canvas);
   border-radius: 10px;
 }
 .workspace .desk-rail [role="radio"] {
@@ -872,3 +873,8 @@ html[data-dash="dark"] .workspace.v2-scope:not(.admin-scope) {
     gap: 0;
   }
 }
+
+.workspace .desk-rail nav a[aria-current] {font-weight: 600}
+.workspace .desk-rail nav a[aria-current] > .absolute {pointer-events:none}
+.workspace .desk-rail nav a:hover > :is(svg,span:not([class*="bg-"])) {color:var(--ws-ink)}
+.workspace .desk-rail > div:last-child button:hover {color:var(--ws-ink)}
