@@ -9,6 +9,10 @@ import {
   Plus,
   Wallet,
   ChartNoAxesCombined,
+  NotebookPen,
+  CalendarDays,
+  Calculator,
+  HandCoins,
 } from "lucide-react";
 import Link from "@/components/IntentLink";
 import { terminalLink } from "@/lib/terminal-link";
@@ -56,24 +60,51 @@ function Waves() {
       preserveAspectRatio="none"
     >
       <defs>
-        <linearGradient id="mesh-fade">
-          <stop stopColor="#baff4f" stopOpacity="0" />
-          <stop offset=".5" stopColor="#baff4f" stopOpacity=".25" />
-          <stop offset="1" stopColor="#baff4f" stopOpacity=".85" />
+        <linearGradient id="silk" x1="10%" y1="50%" x2="100%" y2="26%">
+          <stop stopColor="#67cdda" stopOpacity="0" />
+          <stop offset=".48" stopColor="#6edacc" stopOpacity=".35" />
+          <stop offset=".78" stopColor="#beffb5" stopOpacity=".85" />
+          <stop offset="1" stopColor="#f4ffdb" />
+        </linearGradient>
+        <linearGradient id="fold" x2="0" y2="1">
+          <stop stopColor="#dfffaa" stopOpacity=".8" />
+          <stop offset=".62" stopColor="#60ecbf" stopOpacity=".16" />
+          <stop offset="1" stopColor="#8c9fff" stopOpacity=".02" />
         </linearGradient>
       </defs>
-      {Array.from({ length: 39 }, (_, i) => (
+      <path
+        fill="url(#fold)"
+        d="M20 290 C240 230 345 365 465 115 S630 45 660 80 L630 305Z"
+      />
+      <path
+        fill="url(#fold)"
+        opacity=".65"
+        d="M10 270 C290 370 370 60 495 118 S640 206 656 12 L630 305Z"
+      />
+      {Array.from({ length: 32 }, (_, i) => (
         <path
           key={i}
-          d={`M -10 ${226 + i * 3} C 105 ${190 + i * 5},155 ${95 + i * 7},295 ${139 + i * 3} S 447 ${282 - i * 6},599 ${21 + i * 5}`}
+          d={`M -10 ${255 + i * 2} C 270 ${385 - i * 3},350 ${55 + i * 9},495 ${118 - i * 3} S640 ${206 - i * 7} 656 12`}
+          stroke="url(#silk)"
           fill="none"
-          stroke="url(#mesh-fade)"
-          strokeWidth=".9"
+          strokeWidth={i % 10 ? ".72" : "1.4"}
+          opacity={1 - i * 0.018}
         />
       ))}
     </svg>
   );
 }
+
+const shortcuts = [
+  { title: "Trade journal", href: "/dashboard/journal", icon: NotebookPen },
+  { title: "Position sizing", href: "/dashboard/tools", icon: Calculator },
+  {
+    title: "Economic calendar",
+    href: "/dashboard/calendar",
+    icon: CalendarDays,
+  },
+  { title: "Payouts", href: "/dashboard/payouts", icon: HandCoins },
+];
 
 export function ActiveAccounts({
   accounts = [],
@@ -98,7 +129,6 @@ export function ActiveAccounts({
     a?.equity != null && a.starting_balance != null && +a.starting_balance > 0
       ? (+a.equity / +a.starting_balance - 1) * 100
       : null;
-  let offset = 0;
   return (
     <div className="ws-home">
       <div className="ws-title">
@@ -200,9 +230,11 @@ export function ActiveAccounts({
                     />
                     {counts.slice(1).map((n, i) => {
                       if (!n) return null;
-                      const start = offset;
+                      const preceding = counts
+                        .slice(1, i + 1)
+                        .reduce((sum, count) => sum + count, 0);
+                      const start = (preceding / counts[0]) * 100;
                       const length = (n / counts[0]) * 100;
-                      offset += length;
                       return (
                         <circle
                           key={i}
@@ -242,6 +274,17 @@ export function ActiveAccounts({
               </Link>
             </section>
           </div>
+          <nav className="desk-shortcuts" aria-label="Quick actions">
+            {shortcuts.map(({ title, href, icon: Icon }) => (
+              <Link key={href} href={href}>
+                <span>
+                  <Icon size={17} strokeWidth={1.9} />
+                </span>
+                {title}
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+            ))}
+          </nav>
           {a && (
             <section className="ws-box ws-list">
               <div className="ws-rowhead">

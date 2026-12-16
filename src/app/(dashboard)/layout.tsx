@@ -1,4 +1,5 @@
 import "@/app/workspace.css";
+import "@/app/trader-glass.css";
 import type { Viewport } from "next";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -46,7 +47,7 @@ export default async function DashboardLayout({
   return (
     // .v2-scope switches on the glass system (src/app/glass.css); styles.light turns it to the light side.
     // <html data-dash="dark"> (set by the theme toggle) turns the same markup dark: see dashboard.module.css.
-    <div className={cn("workspace v2-scope relative isolate min-h-screen overflow-x-clip antialiased", styles.light)}>
+    <div className={cn("workspace v2-scope trader-glass relative isolate min-h-screen overflow-x-clip antialiased", styles.light)}>
       <script dangerouslySetInnerHTML={{ __html: DASH_THEME_SCRIPT }} />
 
       <Suspense fallback={<ClientSidebar />}>

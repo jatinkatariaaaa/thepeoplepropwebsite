@@ -46,7 +46,7 @@ export function PageTitle({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-7 flex flex-col gap-5 sm:mb-8 md:flex-row md:items-end md:justify-between", className)}>
+    <div className={cn("desk-heading mb-7 flex flex-col gap-5 sm:mb-8 md:flex-row md:items-end md:justify-between", className)}>
       <div className="min-w-0">
         <h1 className="g-title text-[clamp(1.9rem,3vw,2.5rem)]">
           <span className="g-shade-light">{lead}</span>
@@ -81,7 +81,7 @@ export function PanelHead({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 sm:px-6 sm:py-5", className)}>
+    <div className={cn("desk-panel-head flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 sm:px-6 sm:py-5", className)}>
       <div className="min-w-0">
         <Tag className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em] text-[var(--g-ink)]">
           {Icon ? <Icon className="h-4 w-4 shrink-0 text-[var(--g-emerald)]" strokeWidth={2} /> : null}
@@ -247,7 +247,7 @@ export const btn = {
 
 /** Two-to-four way switch: a white pill on a frosted track. */
 export const segment = {
-  wrap: "inline-flex items-center gap-1 rounded-full bg-black/[0.045] p-1 ring-1 ring-black/[0.05]",
+  wrap: "desk-segment inline-flex items-center gap-1 rounded-full bg-black/[0.045] p-1 ring-1 ring-black/[0.05]",
   item: (on: boolean) =>
     cn(
       "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all",
