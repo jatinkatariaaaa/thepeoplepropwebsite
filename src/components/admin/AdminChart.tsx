@@ -97,6 +97,7 @@ export function AdminAreaChart({
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
         <XAxis
+          minTickGap={22}
           dataKey={xKey}
           tick={{ fontSize: 12, fill: BRAND_COLORS.muted }}
           axisLine={false}

@@ -19,7 +19,6 @@ import {
   LogOut,
   Megaphone,
   Menu,
-  Plus,
   Settings,
   Trophy,
   Users,
@@ -30,7 +29,7 @@ import {
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
-import { LogoTile, btn } from "./glass";
+import { LogoTile } from "./glass";
 import { ThemeToggle } from "./theme";
 
 type NavItem = { icon: LucideIcon; label: string; href: string; badge?: string; partnerOnly?: boolean };
@@ -134,14 +133,14 @@ export function ClientSidebar({ hasPartnerDesk = false, isAdmin = false }: { has
         />
       )}
 
-      {/* Sidebar — floating glass panel */}
+      {/* Navigation */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-[272px] p-3 transition-transform duration-500 [transition-timing-function:var(--g-out)] lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 w-[240px] transition-transform duration-500 [transition-timing-function:var(--g-out)] lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="g-glass-light g-hair g-hair-ink flex h-full flex-col overflow-hidden rounded-[28px]">
+        <div className="desk-rail flex h-full flex-col overflow-hidden">
           {/* Logo Section */}
           <div className="px-5 pt-6 pb-4">
             <div className="flex items-center gap-3">
@@ -165,16 +164,7 @@ export function ClientSidebar({ hasPartnerDesk = false, isAdmin = false }: { has
             </Link>
           </div>
 
-          {/* New Challenge Button */}
-          <div className="px-4 pb-2">
-            <Link
-              href="/dashboard/new-challenge"
-              onClick={() => setIsOpen(false)}
-              className={cn(btn.lime, "group h-11! w-full text-[14px]!")}
-            >
-              <Plus className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.4} />
-              New account
-            </Link>
+          <div className="px-4">
             {isAdmin ? (
               <Link
                 href="/admin"

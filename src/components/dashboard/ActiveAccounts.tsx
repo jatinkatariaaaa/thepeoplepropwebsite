@@ -1,257 +1,324 @@
 "use client";
-
+import { phaseLabel } from "@/lib/phase-label";
 import { useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  Layers3,
+  Plus,
+  Wallet,
+  ChartNoAxesCombined,
+} from "lucide-react";
 import Link from "@/components/IntentLink";
-import { Trophy, Calendar, Eye, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Chip, Empty, Panel, PanelHead, Prop, Spinner, btn, segment } from "./glass";
 import { terminalLink } from "@/lib/terminal-link";
 
-type DashboardAccount = {
+type Account = {
   id: string;
-  label?: string | null;
   created_at?: string | null;
   status?: string | null;
+  phase?: string | null;
+  label?: string | null;
+  terminal_account_id?: string | null;
   starting_balance?: number | string | null;
   equity?: number | string | null;
-  phase?: string | null;
-  terminal_account_id?: string | null;
   tpp_platforms?: { name?: string | null } | null;
-  [key: string]: unknown;
 };
+const money = (n: Account["equity"]) =>
+  n == null || !Number.isFinite(+n)
+    ? "—"
+    : Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const phase = (a: Account) => phaseLabel(a.phase);
+const status = (a: Account) => a.status || "unknown";
+const code = (a: Account) => "#" + a.id.slice(0, 8).toUpperCase();
+const groups = ["All", "Ongoing", "Passed", "Funded", "Other"];
+function category(a: Account) {
+  return (
+    ({ active: 1, passed: 2, funded: 3 } as Record<string, number>)[
+      status(a)
+    ] ?? 4
+  );
+}
+function Badge({ account }: { account: Account }) {
+  return (
+    <span className="ws-badge" data-status={status(account)}>
+      {status(account).replaceAll("_", " ")}
+    </span>
+  );
+}
 
-type Filter = "all" | "ongoing" | "passed";
-
-const filters: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "ongoing", label: "Ongoing" },
-  { key: "passed", label: "Passed" },
-];
+function Waves() {
+  return (
+    <svg
+      className="ws-waves"
+      aria-hidden="true"
+      viewBox="0 0 580 285"
+      preserveAspectRatio="none"
+    >
+      <defs>
+        <linearGradient id="mesh-fade">
+          <stop stopColor="#baff4f" stopOpacity="0" />
+          <stop offset=".5" stopColor="#baff4f" stopOpacity=".25" />
+          <stop offset="1" stopColor="#baff4f" stopOpacity=".85" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 39 }, (_, i) => (
+        <path
+          key={i}
+          d={`M -10 ${226 + i * 3} C 105 ${190 + i * 5},155 ${95 + i * 7},295 ${139 + i * 3} S 447 ${282 - i * 6},599 ${21 + i * 5}`}
+          fill="none"
+          stroke="url(#mesh-fade)"
+          strokeWidth=".9"
+        />
+      ))}
+    </svg>
+  );
+}
 
 export function ActiveAccounts({
   accounts = [],
   loading = false,
+  totalPayouts,
 }: {
-  accounts?: DashboardAccount[];
+  accounts?: Account[];
   loading?: boolean;
+  totalPayouts: number | null;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
-
-  const formatMoney = (value: unknown) => {
-    const amount = Number(value);
-    if (!Number.isFinite(amount)) return "$0.00";
-    return `$${amount.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
-  };
-
-  const formatPhase = (value: string | null | undefined) => {
-    return (value || "phase_1").replace(/_/g, " ");
-  };
-
-  const filteredAccounts = accounts.filter((account) => {
-    const status = account.status || "active";
-    if (filter === "ongoing") return status === "active";
-    if (filter === "passed") return status === "passed" || status === "funded";
-    return true;
-  });
-
-  if (loading) {
-    return (
-      <Panel>
-        <PanelHead title="Active Accounts" />
-        <div className="flex justify-center p-12">
-          <Spinner />
-        </div>
-      </Panel>
-    );
-  }
-
+  const [filter, setFilter] = useState(0);
+  const [selected, pick] = useState("");
+  const a =
+    accounts.find((x) => x.id === selected) ??
+    accounts.find((x) => [1, 3].includes(category(x))) ??
+    accounts[0];
+  const counts = groups.map((_, i) =>
+    i ? accounts.filter((x) => category(x) === i).length : accounts.length,
+  );
+  const visible = accounts.filter((x) => !filter || category(x) === filter);
+  const change =
+    a?.equity != null && a.starting_balance != null && +a.starting_balance > 0
+      ? (+a.equity / +a.starting_balance - 1) * 100
+      : null;
+  let offset = 0;
   return (
-    <Panel>
-      {/* Header + functional filter tabs */}
-      <PanelHead title="Active Accounts">
-        <div className={segment.wrap}>
-          {filters.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-              className={segment.item(filter === f.key)}
-            >
-              {f.label}
-            </button>
-          ))}
+    <div className="ws-home">
+      <div className="ws-title">
+        <h2>Account overview</h2>
+        <Link href="/dashboard/insights" className="ws-link">
+          <ChartNoAxesCombined size={16} /> Trader insights{" "}
+          <ArrowUpRight size={14} />
+        </Link>
+      </div>
+      {loading ? (
+        <div role="status" className="ws-box ws-empty">
+          Loading accounts…
         </div>
-      </PanelHead>
-
-      <div className="p-4 sm:p-6">
-        {accounts.length === 0 ? (
-          <Empty
-            visual={<Prop src="/art/prop-bolt.webp" width={513} height={565} className="mb-5 h-auto w-24 drop-shadow-[0_24px_22px_rgba(16,40,34,0.22)]" />}
-            title={<>You don&apos;t have any active accounts yet.</>}
-            action={
-              <Link href="/dashboard/new-challenge" className={btn.lime}>
-                Start a New Challenge
-              </Link>
-            }
-          />
-        ) : filteredAccounts.length === 0 ? (
-          <Empty
-            title={`No ${filter === "ongoing" ? "ongoing" : "passed"} accounts found.`}
-            action={
-              <button
-                type="button"
-                onClick={() => setFilter("all")}
-                className="cursor-pointer text-[13.5px] font-semibold text-[var(--g-emerald)] underline underline-offset-4 hover:no-underline"
-              >
-                Show all accounts
-              </button>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {filteredAccounts.map((account) => {
-              let startedDate = "Unknown";
-              if (account.created_at) {
-                startedDate = new Date(account.created_at).toLocaleDateString(
-                  "en-US",
-                  { month: "short", day: "numeric", year: "numeric" }
-                );
-              }
-              const status = account.status || "active";
-
-              return (
-                <div
-                  key={account.id}
-                  className="flex flex-col overflow-hidden rounded-[22px] bg-white/55 ring-1 ring-black/[0.06] transition-colors hover:bg-white/80"
-                >
-                  {/* Header */}
-                  <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-start sm:p-5">
-                    <div className="min-w-0">
-                      <div className="mb-1.5 flex items-center gap-2.5">
-                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[var(--g-ink)] text-[var(--g-lime)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-                          <Trophy className="h-4 w-4" />
-                        </div>
-                        <h3 className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em] text-[var(--g-ink)]">
-                          {account.label || "Trading Account"}
-                        </h3>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--g-muted-ink)]">
-                        <span>ID: {account.id.substring(0, 8)}...</span>
-                        <span className="h-1 w-1 rounded-full bg-black/20" />
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5" />
-                          {startedDate}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 self-start sm:justify-end">
-                      <Chip className="tracking-wide uppercase">
-                        {account.tpp_platforms?.name || "TPP"}
-                      </Chip>
-                      <Chip
-                        tone={
-                          status === "active"
-                            ? "emerald"
-                            : status === "breached"
-                              ? "red"
-                              : status === "passed"
-                                ? "lime"
-                                : "amber"
-                        }
-                        className="tracking-wide uppercase"
+      ) : (
+        <>
+          <div className="ws-split">
+            <section className="ws-hero">
+              <Waves />
+              {a ? (
+                <>
+                  <div className="ws-hero-top">
+                    <label className="ws-switch">
+                      <Layers3 size={16} />
+                      {code(a)}
+                      <ChevronDown size={15} />
+                      <select
+                        value={a.id}
+                        aria-label="Select trading account"
+                        onChange={(e) => pick(e.target.value)}
                       >
-                        {status === "active" && (
-                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--g-emerald)]" />
-                        )}
-                        {status}
-                      </Chip>
-                    </div>
+                        {accounts.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {code(x)} · {money(x.starting_balance)} · {phase(x)}{" "}
+                            · {status(x)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Badge account={a} />
                   </div>
-
-                  {/* Metrics */}
-                  <div className="grid grid-cols-1 gap-2.5 px-4 pb-4 min-[520px]:grid-cols-3 sm:px-5">
-                    <div className="rounded-[16px] bg-black/[0.03] p-3 ring-1 ring-black/[0.04]">
-                      <p className="mb-0.5 text-[10.5px] font-medium tracking-[0.08em] text-black/45 uppercase">
-                        Starting Balance
-                      </p>
-                      <p className="g-num text-[16px] font-semibold break-words text-[var(--g-ink)]">
-                        {formatMoney(account.starting_balance)}
-                      </p>
-                    </div>
-                    <div className="rounded-[16px] bg-black/[0.03] p-3 ring-1 ring-black/[0.04]">
-                      <p className="mb-0.5 text-[10.5px] font-medium tracking-[0.08em] text-black/45 uppercase">
-                        Current Equity
-                      </p>
-                      <p className="g-num text-[16px] font-semibold break-words text-[var(--g-ink)]">
-                        {formatMoney(account.equity)}
-                      </p>
-                    </div>
-                    <div className="rounded-[16px] bg-black/[0.03] p-3 ring-1 ring-black/[0.04]">
-                      <p className="mb-0.5 text-[10.5px] font-medium tracking-[0.08em] text-black/45 uppercase">
-                        Phase
-                      </p>
-                      <p className="text-[16px] font-semibold tracking-[-0.02em] break-words text-[var(--g-ink)] capitalize">
-                        {formatPhase(account.phase)}
-                      </p>
-                    </div>
+                  <p className="ws-label">Current equity</p>
+                  <div className="ws-equity">
+                    <strong>{money(a.equity)}</strong>
+                    {change != null && Number.isFinite(change) && (
+                      <span
+                        title="Change from starting balance"
+                        className={change < 0 ? "down" : ""}
+                      >
+                        {change > 0 ? "+" : ""}
+                        {change.toFixed(2)}%
+                      </span>
+                    )}
                   </div>
-
-                  {/* Actions */}
-                  <div className="mt-auto flex flex-col gap-2.5 px-4 pb-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-end sm:px-5 sm:pb-5">
+                  <p className="ws-sub">
+                    Starting balance {money(a.starting_balance)} <span>·</span>{" "}
+                    <span className="capitalize">{phase(a)}</span>
+                  </p>
+                  <div className="ws-actions">
                     <a
-                      className="w-full min-[420px]:w-auto"
-                      href={terminalLink(account.terminal_account_id)}
+                      className="ws-button"
+                      href={terminalLink(a.terminal_account_id)}
                       target="_blank"
                       rel="noopener"
                     >
-                      <span className={cn(btn.light, btn.sm, "w-full")}>
-                        Open Terminal
-                      </span>
+                      Open terminal <ArrowUpRight size={16} />
                     </a>
                     <Link
-                      className="w-full min-[420px]:w-auto"
-                      href={`/dashboard/account/${account.id}`}
+                      className="ws-button secondary"
+                      href={"/dashboard/account/" + a.id}
                     >
-                      <span className={cn(btn.ink, btn.sm, "w-full")}>
-                        <Eye className="h-4 w-4" />
-                        View Metrics
-                      </span>
+                      View metrics <ChevronRight size={15} />
                     </Link>
                   </div>
+                </>
+              ) : (
+                <>
+                  <h3>Choose your first account</h3>
+                  <p className="ws-sub">
+                    Compare programmes, trading objectives and account sizes.
+                  </p>
+                  <Link className="ws-button" href="/dashboard/new-challenge">
+                    <Plus size={16} /> New account
+                  </Link>
+                </>
+              )}
+            </section>
+            <section className="ws-box ws-distribution">
+              <h3>Account breakdown</h3>
+              <div className="ws-breakdown">
+                <div className="ws-ring">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="52"
+                      fill="none"
+                      stroke="var(--ws-line)"
+                      strokeWidth="10"
+                    />
+                    {counts.slice(1).map((n, i) => {
+                      if (!n) return null;
+                      const start = offset;
+                      const length = (n / counts[0]) * 100;
+                      offset += length;
+                      return (
+                        <circle
+                          key={i}
+                          cx="60"
+                          cy="60"
+                          r="52"
+                          fill="none"
+                          stroke={`var(--ws-${i + 1})`}
+                          pathLength={100}
+                          strokeDasharray={`${length - Math.min(length / 5, length === 100 ? 0 : 1)} 100`}
+                          strokeDashoffset={-start}
+                          strokeWidth={10}
+                          transform="rotate(-90 60 60)"
+                        />
+                      );
+                    })}
+                  </svg>
+                  <div>
+                    <strong>{counts[0]}</strong>
+                    <small>Accounts</small>
+                  </div>
                 </div>
-              );
-            })}
-
-            {/* New account CTA card */}
-            <Link
-              href="/dashboard/new-challenge"
-              className="group flex min-h-[240px] cursor-pointer flex-col items-center justify-center rounded-[22px] border border-dashed border-black/15 p-6 text-center transition-colors hover:border-[var(--g-emerald)]/40 hover:bg-white/50 sm:p-10"
-            >
-              <Prop
-                src="/art/prop-bolt.webp"
-                width={513}
-                height={565}
-                className="mb-3 h-auto w-20 drop-shadow-[0_20px_18px_rgba(16,40,34,0.2)] transition-transform duration-500 [transition-timing-function:var(--g-out)] group-hover:-translate-y-1"
-              />
-              <h3 className="mb-1.5 text-[15px] font-semibold text-[var(--g-ink)]">
-                Ready for a new challenge?
-              </h3>
-              <p className="max-w-sm text-[13px] leading-relaxed text-[var(--g-muted-ink)]">
-                Prove your skills and get funded up to $200,000. Start your
-                evaluation today.
-              </p>
-              <span className="mt-5 flex items-center text-[13px] font-semibold text-[var(--g-emerald)]">
-                Browse Programs
-                <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
+                <div className="ws-legend">
+                  {groups.slice(1).map((g, i) => (
+                    <div key={g}>
+                      <i style={{ background: `var(--ws-${i + 1})` }} />
+                      {g}
+                      <b>{counts[i + 1]}</b>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <Link href="/dashboard/payouts" className="ws-total">
+                <Wallet size={16} />
+                Total payouts <b>{money(totalPayouts)}</b>
+                <ChevronRight size={15} />
+              </Link>
+            </section>
           </div>
-        )}
-      </div>
-    </Panel>
+          {a && (
+            <section className="ws-box ws-list">
+              <div className="ws-rowhead">
+                <h3>Trading accounts</h3>
+                <div className="ws-tabs">
+                  {groups.map(
+                    (g, i) =>
+                      (i !== 4 || counts[i] > 0 || filter === i) && (
+                        <button
+                          key={g}
+                          aria-pressed={filter === i}
+                          onClick={() => setFilter(i)}
+                        >
+                          {g}
+                        </button>
+                      ),
+                  )}
+                </div>
+              </div>
+              <div className="ws-account ws-columns">
+                <span>Account</span>
+                <span>Phase</span>
+                <span>Starting balance</span>
+                <span>Equity</span>
+                <span>Status</span>
+                <span>Actions</span>
+              </div>
+              {visible.map((x) => (
+                <div
+                  key={x.id}
+                  className="ws-account"
+                  data-selected={a.id === x.id}
+                >
+                  <button
+                    type="button"
+                    onClick={() => pick(x.id)}
+                    aria-pressed={a.id === x.id}
+                  >
+                    <b>{x.label || code(x)}</b>
+                    <small>
+                      {x.tpp_platforms?.name || "TPP"} ·{" "}
+                      {x.created_at
+                        ? new Date(x.created_at).toLocaleDateString("en-US", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "—"}
+                    </small>
+                  </button>
+                  <span className="capitalize">{phase(x)}</span>
+                  <span data-key="Starting balance">
+                    {money(x.starting_balance)}
+                  </span>
+                  <b data-key="Equity">{money(x.equity)}</b>
+                  <Badge account={x} />
+                  <div>
+                    <Link href={"/dashboard/account/" + x.id}>Metrics</Link>
+                    <a
+                      aria-label={"Open terminal " + code(x)}
+                      title="Open terminal"
+                      href={terminalLink(x.terminal_account_id)}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      <ArrowUpRight size={16} />
+                    </a>
+                  </div>
+                </div>
+              ))}
+              {!visible.length && (
+                <p className="ws-empty">No accounts in this category.</p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </div>
   );
 }

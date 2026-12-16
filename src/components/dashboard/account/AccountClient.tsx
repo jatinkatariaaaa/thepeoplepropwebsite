@@ -152,8 +152,12 @@ export function AccountClient({ accountId }: { accountId: string }) {
       <AccountHeader account={account} />
       <AccountOffers account={account} />
       <TopMetrics account={account} />
-      <PerformanceCharts account={account} metrics={metrics} />
-      <AccountBalanceChart metrics={metrics} />
+      <div className="ws-home">
+        <div className="ws-split">
+          <AccountBalanceChart metrics={metrics} />
+          <PerformanceCharts account={account} metrics={metrics} />
+        </div>
+      </div>
       <TradingObjectives account={account} dailyLoss={metrics?.terminal?.dailyLoss ?? null} />
       <DailySummary metrics={metrics} />
       <AnalysisGrid metrics={metrics} />

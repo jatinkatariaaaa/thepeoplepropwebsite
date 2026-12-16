@@ -245,7 +245,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
       <aside
         className={cn(
           "fixed z-50 flex flex-col bg-[linear-gradient(185deg,#1a1f1e_0%,#141817_45%,#0e1110_100%)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07),0_30px_60px_-30px_rgba(0,0,0,0.6)] transform transition-transform duration-300 ease-in-out",
-          "inset-y-0 left-0 w-[260px] lg:inset-y-3 lg:left-3 lg:w-[248px] lg:rounded-[28px] lg:translate-x-0",
+          "desk-rail inset-y-0 left-0 w-[240px] lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -305,7 +305,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setIsOpen(false)}
-                      className="relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all group outline-none"
+                      aria-current={isActive ? "page" : undefined} className="relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all group"
                     >
                       {isActive && (
                         <motion.div

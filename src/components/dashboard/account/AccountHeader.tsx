@@ -1,5 +1,6 @@
 "use client";
 
+import { phaseLabel } from "@/lib/phase-label";
 import { useState } from "react";
 import Link from "@/components/IntentLink";
 import { ChevronRight, Lock } from "lucide-react";
@@ -75,7 +76,7 @@ export function AccountHeader({ account }: Props) {
               {account.label || 'Trading Account'}
             </Chip>
             <Chip className="px-3 text-[12px] capitalize">
-              {account.phase === 'challenge' ? 'Phase 1' : account.phase === 'verification' ? 'Phase 2' : account.phase === 'phase_3' ? 'Phase 3' : account.phase === 'funded' ? 'Funded' : account.phase || 'Phase 1'}
+              {phaseLabel(account.phase)}
             </Chip>
             <Chip className="px-3 text-[12px]">
               {account.tpp_platforms?.name || 'TPP Dashboard'}
