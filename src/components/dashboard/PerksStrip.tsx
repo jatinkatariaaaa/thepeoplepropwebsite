@@ -60,7 +60,7 @@ export function PerksStrip({ accounts }: { accounts: AccountLite[] }) {
   ];
 
   return (
-    <div className="mb-6 grid gap-3 md:grid-cols-3">
+    <div className="desk-benefits mb-6 grid gap-4 xl:grid-cols-3">
       {cards.map((c) => (
         <Link key={c.label} href={c.href} className={`group flex items-start gap-3.5 rounded-[22px] p-4 ring-1 transition-colors ${"hot" in c && c.hot ? "bg-[var(--g-lime)]/25 ring-[#8fc21d]/40" : "bg-white/55 ring-black/[0.06] hover:bg-white/80"}`}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[var(--g-ink)] text-[var(--g-lime)]">

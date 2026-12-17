@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { phaseLabel } from "@/lib/phase-label";
 import { getVerifiedUserId } from "@/lib/api-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { checkPayout } from "@/lib/payouts";
@@ -92,7 +93,7 @@ export default async function Insights({
         <select className={field() + " max-w-sm"} name="account" aria-label="Trading account" defaultValue={id}>
           {accounts?.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.label} · {x.phase} · {x.status} · {x.id.slice(0, 6)}
+              {x.label} · {phaseLabel(x.phase)} · {x.status.replaceAll("_", " ")} · {x.id.slice(0, 6)}
             </option>
           ))}
         </select>
@@ -109,7 +110,16 @@ export default async function Insights({
       <div className="grid lg:grid-cols-3 gap-4">
         <Panel className="p-5">
           <h2 className={title}>Account health</h2>
-          <p className="text-3xl font-semibold">{score.score == null ? "Unavailable" : score.score + " / 100"}</p>
+          {score.score == null ? <p>Unavailable</p> : (
+            <div className="desk-health">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="44" stroke="var(--ws-line)" />
+                <circle cx="50" cy="50" r="44" pathLength="100"
+                  stroke="var(--ws-1)" strokeLinecap="round" strokeDasharray={score.score + " 100"} />
+              </svg>
+              <strong>{score.score}<small> / 100</small></strong>
+            </div>
+          )}
           <p className={muted}>Remaining drawdown room using the tighter limit. A snapshot, not a prediction.</p>
           {score.score != null ? (
             <>
@@ -137,7 +147,7 @@ export default async function Insights({
         <Panel className="p-5">
           <h2 className={title}>Challenge progress</h2>
           <p className="capitalize">
-            {a.phase} · {a.status}
+            {phaseLabel(a.phase)} · {a.status.replaceAll("_", " ")}
           </p>
           {objective > 0 && (
             <Progress

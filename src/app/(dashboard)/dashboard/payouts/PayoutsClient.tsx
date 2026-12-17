@@ -42,6 +42,27 @@ const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { minimumFracti
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const STATUS: Record<string, Tone> = { pending: "amber", processing: "amber", approved: "emerald", paid: "lime", rejected: "red" };
 
+async function readWallet() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return null;
+  const uid = session.user.id;
+  const [a, p, s] = await Promise.all([
+    supabase.from("trading_accounts").select("id, terminal_account_id, starting_balance, program_key, status, profit_split").eq("user_id", uid).eq("phase", "funded").in("status", ["active", "funded"]).order("created_at", { ascending: false }),
+    supabase.from("payouts").select("id, amount, status, created_at, payment_method, sequence_no, on_demand, stipend_amount, fee_refund_amount, trader_share, rejected_reason").eq("user_id", uid).order("created_at", { ascending: false }),
+    supabase.from("stipend_accruals").select("id, amount, status, period_start, period_end, account_size, trading_days").eq("user_id", uid).order("period_end", { ascending: false }),
+  ]);
+  return { accounts: (a.data ?? []) as Account[], payouts: (p.data ?? []) as Payout[], accruals: (s.data ?? []) as Accrual[] };
+}
+
+async function readEligibility(id: string, signal?: AbortSignal): Promise<Check | null> {
+  try {
+    const res = await fetch(`/api/payouts/eligibility?accountId=${id}`, { cache: "no-store", signal });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function PayoutsClient() {
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -49,51 +70,43 @@ export function PayoutsClient() {
   const [accruals, setAccruals] = useState<Accrual[]>([]);
   const [accountId, setAccountId] = useState("");
   const [check, setCheck] = useState<Check | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState(METHODS[0].value);
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
-  const load = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) return setLoading(false);
-    const uid = session.user.id;
-    const [a, p, s] = await Promise.all([
-      supabase.from("trading_accounts").select("id, terminal_account_id, starting_balance, program_key, status, profit_split").eq("user_id", uid).eq("phase", "funded").in("status", ["active", "funded"]).order("created_at", { ascending: false }),
-      supabase.from("payouts").select("id, amount, status, created_at, payment_method, sequence_no, on_demand, stipend_amount, fee_refund_amount, trader_share, rejected_reason").eq("user_id", uid).order("created_at", { ascending: false }),
-      supabase.from("stipend_accruals").select("id, amount, status, period_start, period_end, account_size, trading_days").eq("user_id", uid).order("period_end", { ascending: false }),
-    ]);
-    const list = (a.data ?? []) as Account[];
-    setAccounts(list);
-    setPayouts((p.data ?? []) as Payout[]);
-    setAccruals((s.data ?? []) as Accrual[]);
-    setAccountId((cur) => cur || list[0]?.id || "");
+  const showWallet = useCallback((wallet: Awaited<ReturnType<typeof readWallet>>) => {
+    if (wallet) {
+      setAccounts(wallet.accounts);
+      setPayouts(wallet.payouts);
+      setAccruals(wallet.accruals);
+      setAccountId((cur) => cur || wallet.accounts[0]?.id || "");
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void readWallet().then(wallet => { if (active) showWallet(wallet); });
+    return () => { active = false; };
+  }, [showWallet]);
 
-  const runCheck = useCallback(async (id: string) => {
-    if (!id) return setCheck(null);
-    setChecking(true);
-    try {
-      const res = await fetch(`/api/payouts/eligibility?accountId=${id}`, { cache: "no-store" });
-      const data = await res.json();
-      setCheck(res.ok ? (data as Check) : null);
-      if (res.ok) setAmount(String((data as Check).profit || ""));
-    } catch {
-      setCheck(null);
-    }
+  const showEligibility = useCallback((result: Check | null) => {
+    setCheck(result);
+    if (result) setAmount(String(result.profit || ""));
     setChecking(false);
   }, []);
 
   useEffect(() => {
-    void runCheck(accountId);
-  }, [accountId, runCheck]);
+    if (!accountId) return;
+    const controller = new AbortController();
+    void readEligibility(accountId, controller.signal).then(result => {
+      if (!controller.signal.aborted) showEligibility(result);
+    });
+    return () => controller.abort();
+  }, [accountId, showEligibility]);
 
   const rewards = useMemo(() => {
     const sum = (status: string[]) => accruals.filter((x) => status.includes(x.status)).reduce((s, x) => s + Number(x.amount), 0);
@@ -119,8 +132,9 @@ export function PayoutsClient() {
       else {
         setMessage({ tone: "ok", text: "Request received. Approved payouts are sent within 24 hours on business days." });
         setDetails("");
-        await load();
-        await runCheck(accountId);
+        showWallet(await readWallet());
+        setChecking(true);
+        showEligibility(await readEligibility(accountId));
       }
     } catch {
       setMessage({ tone: "error", text: "Something went wrong. Please try again." });
@@ -140,8 +154,12 @@ export function PayoutsClient() {
     <div className="mx-auto max-w-6xl">
       <PageTitle lead="Payouts" fade="and rewards" lede={`Your first ${PERKS.onDemandPayouts} payouts on every funded account are on demand. Monthly stipends collect in your rewards balance and are paid with your payouts.`} />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Paid to you" value={usd(totalPaid)} icon={HandCoins} highlight className="col-span-2 lg:col-span-1" />
+      <div className="desk-wallet mb-6">
+        <section className="desk-paid">
+          <h2><HandCoins size={20} /> Paid to you</h2>
+          <strong>{usd(totalPaid)}</strong>
+          <p>Completed payouts across all accounts</p>
+        </section>
         <Stat label="Rewards balance" value={usd(rewards.available)} icon={Coins} />
         <Stat label="Stipends paid" value={usd(rewards.paid)} icon={CircleCheck} />
         <Stat label="Funded accounts" value={String(accounts.length)} icon={Wallet} />
@@ -160,7 +178,11 @@ export function PayoutsClient() {
                 <label>
                   <span className={fieldLabel}>Funded account</span>
                   <span className="relative block">
-                    <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className={cn(field(), selectField)}>
+                    <select value={accountId} disabled={busy} onChange={(e) => {
+                      setChecking(true);
+                      setCheck(null);
+                      setAccountId(e.target.value);
+                    }} className={cn(field(), selectField)}>
                       {accounts.map((a) => (
                         <option key={a.id} value={a.id}>
                           ${Number(a.starting_balance).toLocaleString("en-US")} {a.program_key ?? ""} · {a.id.slice(0, 8)}

@@ -121,36 +121,44 @@ export function JournalClient() {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [accountFilter, setAccountFilter] = useState("all");
+  const [asOf, setAsOf] = useState(() => Date.now());
   const [range, setRange] = useState<(typeof RANGES)[number][0]>("30");
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [editing, setEditing] = useState<{ entry: Entry; trade?: Trade } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const { data: { session: s } } = await supabase.auth.getSession();
-    if (!s?.user) return setLoading(false);
-    setUserId(s.user.id);
-
-    const { data: accts } = await supabase.from("trading_accounts").select("id, terminal_account_id, starting_balance, phase, program_key, status").eq("user_id", s.user.id).order("created_at", { ascending: false });
-    const list = (accts ?? []) as Account[];
-    setAccounts(list);
-
-    const ids = list.map((a) => a.terminal_account_id).filter(Boolean) as string[];
-    const [{ data: tr }, { data: en }] = await Promise.all([
-      ids.length
-        ? supabase.from("trades").select("id, account_id, symbol, direction, volume, open_price, close_price, open_time, close_time, net_pnl, reason").in("account_id", ids).eq("is_demo",false).order("close_time", { ascending: false }).limit(2000)
-        : Promise.resolve({ data: [] as Trade[] }),
-      supabase.from("journal_entries").select("*").eq("user_id", s.user.id).order("entry_date", { ascending: false }).limit(2000),
-    ]);
-    setTrades(((tr ?? []) as Trade[]).map((t) => ({ ...t, net_pnl: Number(t.net_pnl), volume: Number(t.volume), open_price: Number(t.open_price), close_price: Number(t.close_price) })));
-    setEntries((en ?? []) as Entry[]);
-    setLoading(false);
-  }, []);
-
   useEffect(() => {
+    let active = true;
+    async function load() {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (!active) return;
+      if (!s?.user) {
+        setLoading(false);
+        return;
+      }
+      setUserId(s.user.id);
+
+      const { data: accts } = await supabase.from("trading_accounts").select("id, terminal_account_id, starting_balance, phase, program_key, status").eq("user_id", s.user.id).order("created_at", { ascending: false });
+      const list = (accts ?? []) as Account[];
+      setAccounts(list);
+
+      const ids = list.map((a) => a.terminal_account_id).filter(Boolean) as string[];
+      const [{ data: tr }, { data: en }] = await Promise.all([
+        ids.length
+          ? supabase.from("trades").select("id, account_id, symbol, direction, volume, open_price, close_price, open_time, close_time, net_pnl, reason").in("account_id", ids).eq("is_demo",false).order("close_time", { ascending: false }).limit(2000)
+          : Promise.resolve({ data: [] as Trade[] }),
+        supabase.from("journal_entries").select("*").eq("user_id", s.user.id).order("entry_date", { ascending: false }).limit(2000),
+      ]);
+      if (!active) return;
+      setAsOf(Date.now());
+      setTrades(((tr ?? []) as Trade[]).map((t) => ({ ...t, net_pnl: Number(t.net_pnl), volume: Number(t.volume), open_price: Number(t.open_price), close_price: Number(t.close_price) })));
+      setEntries((en ?? []) as Entry[]);
+      setLoading(false);
+    }
     void load();
-  }, [load]);
+    return () => { active = false; };
+  }, []);
 
   const byTrade = useMemo(() => new Map(entries.filter((e) => e.trade_id).map((e) => [e.trade_id as string, e])), [entries]);
   const accountLabel = useCallback(
@@ -162,9 +170,9 @@ export function JournalClient() {
   );
 
   const view = useMemo(() => {
-    const since = range === "all" ? 0 : Date.now() - Number(range) * 86_400_000;
+    const since = range === "all" ? 0 : asOf - Number(range) * 86_400_000;
     return trades.filter((t) => (accountFilter === "all" || t.account_id === accountFilter) && new Date(t.close_time).getTime() >= since);
-  }, [trades, accountFilter, range]);
+  }, [trades, accountFilter, range, asOf]);
 
   const stats = useMemo(() => {
     const wins = view.filter((t) => t.net_pnl > 0);
@@ -278,7 +286,7 @@ export function JournalClient() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageTitle lead="Trading" fade="journal" lede="Every closed trade lands here on its own. Add the setup and what you would do differently, and the journal shows you where your results come from.">
+      <PageTitle lead="Trading" fade="journal" lede="Review closed trades, tag your setups and record what you’d change.">
         <a href="/dashboard/insights" className={cn(btn.light,btn.sm)}>Account analysis</a>
         <button type="button" onClick={() => setEditing({ entry: blank() })} className={cn(btn.ink, btn.sm)}>
           <Plus className="h-4 w-4" /> Add a note
@@ -288,12 +296,12 @@ export function JournalClient() {
       <div className="mb-5 flex flex-wrap items-center gap-2.5">
         <div className={segment.wrap}>
           {RANGES.map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setRange(k)} className={segment.item(range === k)}>
+            <button key={k} type="button" onClick={() => { setAsOf(Date.now()); setRange(k); }} className={segment.item(range === k)}>
               {label}
             </button>
           ))}
         </div>
-        <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} aria-label="Account" className={cn(field(), "h-10! w-auto! min-w-[200px] cursor-pointer rounded-full! text-[13.5px]!")}>
+        <select value={accountFilter} onChange={(e) => { setAsOf(Date.now()); setAccountFilter(e.target.value); }} aria-label="Account" className={cn(field(), "h-10! w-auto! min-w-[200px] cursor-pointer rounded-full! text-[13.5px]!")}>
           <option value="all">All accounts</option>
           {accounts
             .filter((a) => a.terminal_account_id)
@@ -313,7 +321,26 @@ export function JournalClient() {
         <Stat label="Expectancy" value={<span className={cn("text-[21px]", tone(stats.expectancy))}>{usd(stats.expectancy)}</span>} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      {view.length > 0 && (
+        <Panel className="desk-strip mb-5">
+          <div>
+            <h2>Recent results</h2>
+            <p>Last {Math.min(24, view.length)} closed · oldest first</p>
+          </div>
+          <ol aria-label="Recent trades">
+            {view.slice(0, 24).reverse().map(t => (
+              <li key={t.id} data-result={Math.sign(t.net_pnl)} title={t.symbol + " " + usd(t.net_pnl)}>
+                <span className="sr-only">{t.symbol} {usd(t.net_pnl)}</span>
+              </li>
+            ))}
+          </ol>
+          <div>
+            <h2>{stats.journaled} / {view.length}</h2>
+            <p>Trades journaled</p>
+          </div>
+        </Panel>
+      )}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel>
           <PanelHead icon={BookOpenText} title="Trades" sub={`${view.length} closed · ${stats.journaled} journaled`} />
           {view.length === 0 ? (
@@ -364,7 +391,7 @@ export function JournalClient() {
           )}
         </Panel>
 
-        <div className="grid content-start gap-4">
+        <div className="grid grid-cols-1 content-start gap-4">
           <Panel>
             <PanelHead as="h3" title={month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })} sub={<span className={cn("g-num font-semibold", tone(calendar.monthPnl))}>{usd(calendar.monthPnl)}</span>}>
               <div className="flex gap-1">

@@ -1,3 +1,4 @@
+import { phaseLabel } from "@/lib/phase-label";
 import { Wallet, TrendingUp, CalendarClock } from "lucide-react";
 import { Stat } from "../glass";
 
@@ -16,11 +17,11 @@ export function TopMetrics({ account }: { account: AccountSummary }) {
     { label: "Account Size", value: `$${startingBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}`, icon: Wallet },
     { label: "Current Equity", value: `$${currentEquity.toLocaleString(undefined, {minimumFractionDigits: 2})}`, icon: TrendingUp },
     { label: "Total Profit", value: `${totalProfit >= 0 ? '+' : ''}$${totalProfit.toLocaleString(undefined, {minimumFractionDigits: 2})}`, icon: TrendingUp },
-    { label: "Phase", value: account.phase === 'challenge' ? 'Phase 1' : account.phase === 'verification' ? 'Phase 2' : account.phase === 'phase_3' ? 'Phase 3' : account.phase === 'funded' ? 'Funded' : (account.phase || 'Phase 1').toUpperCase(), icon: CalendarClock },
+    { label: "Phase", value: phaseLabel(account.phase)},
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 lg:gap-4 mb-6">
+    <div className="ws-detail-stats grid grid-cols-2 xl:grid-cols-4 gap-3 lg:gap-4 mb-6">
       {metrics.map((m, i) => (
         <Stat key={i} label={m.label} value={m.value} icon={m.icon} />
       ))}
