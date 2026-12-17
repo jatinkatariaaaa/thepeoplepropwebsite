@@ -35,33 +35,12 @@ export default async function AdminPayoutsPage({ searchParams }: PageProps<"/adm
     profit_split: payout.profit_split ?? 0,
   }));
 
-  const statusCounts = {
-    pending: enrichedPayouts.filter(p => p.status === "pending").length,
-    paid: enrichedPayouts.filter(p => p.status === "paid").length,
-    rejected: enrichedPayouts.filter(p => p.status === "rejected").length,
-  };
-
-  const totalPendingAmount = enrichedPayouts
-    .filter(p => p.status === "pending")
-    .reduce((sum, p) => sum + Number(p.amount), 0);
-
-  const totalPaidAmount = enrichedPayouts
-    .filter(p => p.status === "paid")
-    .reduce((sum, p) => sum + Number(p.amount), 0);
-
   return (
-    <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
-      <div className="mb-8">
-        <h1 className="text-2xl font-display font-bold text-[var(--ink-950)] mb-2">Payout Management</h1>
-        <p className="text-[var(--ink-500)]">Review, approve, and process trader withdrawal requests with fraud detection.</p>
-      </div>
-
+    <div>
+      <h1 className="mb-5 font-bold">Payout requests</h1>
       {customer && <p className="mb-4 text-sm">Showing this customer only · <Link className="underline" href="/admin/payouts">All payouts</Link></p>}
       <AdminPayoutsClient key={customer || "all"}
         initialPayouts={enrichedPayouts}
-        statusCounts={statusCounts}
-        totalPendingAmount={totalPendingAmount}
-        totalPaidAmount={totalPaidAmount}
       />
     </div>
   );
