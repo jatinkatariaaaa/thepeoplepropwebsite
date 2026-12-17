@@ -11,7 +11,11 @@ import { supabaseAdmin } from "@/lib/supabase";
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) return jsonError("Invalid signup request.", 403);
+  const host = request.headers.get("host") ?? request.nextUrl.host;
+  const isLocalOrigin = !process.env.VERCEL && origin === `http://${host}`;
+  if (origin && origin !== `https://${host}` && !isLocalOrigin) {
+    return jsonError("Invalid signup request.", 403);
+  }
 
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
