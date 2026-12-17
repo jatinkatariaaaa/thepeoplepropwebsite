@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminUser } from "@/lib/admin-auth";
 import { subDays, startOfDay } from "date-fns";
+import { adminJson } from "@/lib/admin-demo";
 
 export async function GET(request: Request) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
 
     const today = startOfDay(new Date()).toISOString();
     const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
     const totalRevenue = allPurchases?.reduce((s, p) => s + Number(p.price_amount), 0) || 0;
     const revenueToday = todayPurchases?.reduce((s, p) => s + Number(p.price_amount), 0) || 0;
 
-    return NextResponse.json({
+    return adminJson(admin, {
       stats: {
         totalUsers: totalUsers || 0,
         activeChallenges: activeChallenges || 0,

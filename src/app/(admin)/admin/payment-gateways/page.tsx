@@ -1,9 +1,12 @@
 import { supabaseAdmin } from "@/lib/supabase";
+import { getAdminReader } from "@/lib/admin-auth";
+import { hideSecrets } from "@/lib/admin-demo";
 import { PaymentGatewaysClient } from "./PaymentGatewaysClient";
 
 export const revalidate = 0;
 
 export default async function AdminPaymentGatewaysPage() {
+  const readOnly = (await getAdminReader().catch(() => null))?.readOnly !== false;
   const { data: gateways, error } = await supabaseAdmin
     .from("payment_gateway_settings")
     .select("*")
@@ -20,7 +23,7 @@ export default async function AdminPaymentGatewaysPage() {
         <p className="text-[var(--ink-500)]">Configure API keys, webhooks, and payment methods for each gateway.</p>
       </div>
 
-      <PaymentGatewaysClient initialGateways={gateways || []} />
+      <PaymentGatewaysClient initialGateways={readOnly ? hideSecrets(gateways || []) : gateways || []} />
     </div>
   );
 }

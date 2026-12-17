@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
 import { getDirectoryEntries } from "@/lib/page-directory";
 import Handbook from "./Handbook";
 import { chapters } from "./chapters";
 
 export default async function MasterGuide() {
-  const admin = await getAdminUser().catch(() => null);
+  const admin = await getAdminReader().catch(() => null);
   if (!admin) redirect("/dashboard");
   const entries = getDirectoryEntries();
   const sections = chapters.map(([name, flow, topics]) => ({

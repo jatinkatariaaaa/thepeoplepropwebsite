@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminUser, logAudit } from "@/lib/admin-auth";
 import { isProgramKey } from "@/data/catalogue";
 import { couponAccountKey, type CouponAccount, type CouponProgram } from "@/lib/coupon-eligibility";
+import { adminJson } from "@/lib/admin-demo";
 
 async function getCouponPrograms(): Promise<CouponProgram[]> {
   const { data, error } = await supabaseAdmin
@@ -37,7 +38,7 @@ function couponErrorResponse(error: unknown) {
 
 export async function GET(request: Request) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
     
     const [{ data: coupons, error }, programs] = await Promise.all([
       supabaseAdmin.from("tpp_coupons").select("*").order("created_at", { ascending: false }),
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
     if (error) throw error;
 
     // Personal codes (one trader each, made by checkout recovery) are not managed here.
-    return NextResponse.json({ coupons: (coupons || []).filter((coupon) => !coupon.user_id), programs });
+    return adminJson(admin, { coupons: (coupons || []).filter((coupon) => !coupon.user_id), programs });
   } catch (error) {
     return couponErrorResponse(error);
   }

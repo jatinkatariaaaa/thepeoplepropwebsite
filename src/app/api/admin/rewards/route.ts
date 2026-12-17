@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { logAudit, requireRole } from "@/lib/admin-auth";
 import { getPerkSettings } from "@/lib/settings";
+import { adminJson } from "@/lib/admin-demo";
 
 const fail = (error: unknown) => {
   const message = (error as Error).message || "Internal server error";
@@ -11,7 +12,7 @@ const fail = (error: unknown) => {
 /** Stipend ledger and the settings that drive it. */
 export async function GET(request: Request) {
   try {
-    await requireRole(request, ["super_admin", "finance"]);
+    const admin = await requireRole(request, ["super_admin", "finance"]);
     const [{ data: accruals }, settings, { data: live }] = await Promise.all([
       supabaseAdmin.from("stipend_accruals").select("*").order("created_at", { ascending: false }).limit(500),
       getPerkSettings(),
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     for (const a of live ?? []) groups.set(a.phase_group_id || a.id, Number(a.starting_balance) || 0);
     const monthlyExposure = [...groups.values()].reduce((s, v) => s + v, 0) * (settings.stipendRatePct / 100);
 
-    return NextResponse.json({
+    return adminJson(admin, {
       accruals: (accruals ?? []).map((a) => ({ ...a, profile: byId.get(a.user_id) ?? null })),
       settings,
       activeAccounts: groups.size,

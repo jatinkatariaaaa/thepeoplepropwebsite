@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { createBrowserClient } from "@supabase/ssr";
-import { authCookieOptions } from "@/lib/auth-cookies";
 import { Activity, ShieldAlert, AlertTriangle, TrendingUp, Wallet, CheckCircle2 } from "lucide-react";
 import Link from "@/components/IntentLink";
 import { cn } from "@/lib/utils";
@@ -14,12 +12,6 @@ export default function RiskDashboardPage() {
   const [passingSoon, setPassingSoon] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookieOptions: authCookieOptions }
-  );
-
   useEffect(() => {
     fetchDashboardData();
   }, []);
@@ -27,21 +19,11 @@ export default function RiskDashboardPage() {
   async function fetchDashboardData() {
     setLoading(true);
     
-    const [{ data: alertsData }, { data: accountsData }] = await Promise.all([
-      supabase
-        .from("trading_alerts")
-        .select("id, account_id, type, message, created_at, trading_accounts(account_number)")
-        .order("created_at", { ascending: false })
-        .limit(10),
-      supabase
-        .from("trading_accounts")
-        .select(`
-          id, account_number, starting_balance, equity, current_daily_drawdown, current_max_drawdown,
-          profiles(display_name),
-          trading_rules(max_daily_drawdown_pct, max_overall_drawdown_pct, profit_target_pct)
-        `)
-        .eq("status", "active"),
-    ]);
+    // Read on the server (/api/admin/trading/dashboard) so a read-only demo viewer, who has no RLS access, sees it too.
+    const res = await fetch("/api/admin/trading/dashboard", { cache: "no-store" }).catch(() => null);
+    const body = res?.ok ? await res.json() : null;
+    const alertsData: any[] | null = body?.alerts ?? null;
+    const accountsData: any[] | null = body?.accounts ?? null;
 
     if (alertsData) setAlerts(alertsData);
     if (accountsData) {

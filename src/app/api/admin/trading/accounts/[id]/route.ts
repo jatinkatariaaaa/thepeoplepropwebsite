@@ -4,6 +4,7 @@ import { getAdminUser, logAudit, requireRole } from "@/lib/admin-auth";
 import { AccountActionError, applyRule, breachAccount, enableAccount, passAccount, resetAccount, setLeverage, suspendAccount } from "@/lib/account-admin";
 
 import { calculateAccountMetrics, type MetricsTradeRow } from "@/lib/account-metrics";
+import { hideSecrets } from "@/lib/admin-demo";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -33,7 +34,7 @@ function withNoStore(body: unknown, init: ResponseInit = {}) {
 // phase progression timeline, and terminal risk events for the admin detail view.
 export async function GET(request: Request, context: RouteContext) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
     const { id } = await context.params;
 
     if (!id) {
@@ -137,7 +138,7 @@ export async function GET(request: Request, context: RouteContext) {
         return String(a.created_at).localeCompare(String(b.created_at));
       });
 
-    return withNoStore({
+    const body = {
       account: {
         ...account,
         balance: terminal?.balance ?? account.balance,
@@ -149,7 +150,8 @@ export async function GET(request: Request, context: RouteContext) {
       metrics,
       phaseHistory,
       events: events ?? [],
-    });
+    };
+    return withNoStore(admin.readOnly ? hideSecrets(body) : body);
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return withNoStore(

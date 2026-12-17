@@ -1,30 +1,17 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { getAdminRole } from "@/lib/admin-auth";
+import { getAdminUser } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
+// Any admin. A demo viewer only for GET (getAdminUser refuses it for every other method).
 async function verifyAdmin(request: Request) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-      },
-    }
-  );
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Unauthorized", status: 401 };
-
-  const role = await getAdminRole(user.id).catch(() => null);
-  if (!role) return { error: "Forbidden", status: 403 };
-
-  return { user };
+  try {
+    const admin = await getAdminUser(request);
+    return { user: admin.user, readOnly: admin.readOnly };
+  } catch (e) {
+    const m = (e as Error).message;
+    return { error: m === "Unauthorized" ? m : "Forbidden", status: m === "Unauthorized" ? 401 : 403 };
+  }
 }
 
 export async function GET(request: Request) {
@@ -64,7 +51,7 @@ export async function GET(request: Request) {
       );
     }
 
-    return NextResponse.json({ transactions: filtered, count: count || filtered.length });
+    return adminJson(auth, { transactions: filtered, count: count || filtered.length });
   } catch (error: any) {
     console.error("Admin payments GET error:", error);
     return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });

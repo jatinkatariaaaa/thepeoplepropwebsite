@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminUser, logAudit } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 // Whitelist of editable rule fields so the client can never write arbitrary columns.
 const RULE_FIELDS = [
@@ -31,7 +32,7 @@ function pickRuleFields(body: Record<string, any>) {
 // GET /api/admin/trading/rules
 export async function GET(request: Request) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
 
     const { data, error } = await supabaseAdmin
       .from("trading_rules")
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json({ rules: data || [] });
+    return adminJson(admin, { rules: data || [] });
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return NextResponse.json(

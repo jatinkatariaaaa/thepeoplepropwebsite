@@ -4,6 +4,7 @@ import { logAudit, requireRole } from "@/lib/admin-auth";
 import { DESK_ROLES, TICKET_COLUMNS, fail, loadTicket, markSeenByTeam } from "@/lib/support-desk";
 import { isTicketPriority, isTicketStatus } from "@/lib/support";
 import { isUuid } from "@/lib/certificates/types";
+import { adminJson } from "@/lib/admin-demo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,16 +13,17 @@ type Ctx = { params: Promise<{ id: string }> };
 /** GET /api/admin/tickets/:id — the conversation and the trader. Opening it clears the team's unread mark. */
 export async function GET(request: Request, { params }: Ctx) {
   try {
-    await requireRole(request, DESK_ROLES);
+    const admin = await requireRole(request, DESK_ROLES);
     const { id } = await params;
     if (!isUuid(id)) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
     const data = await loadTicket(id);
     if (!data) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
-    if (data.ticket.admin_unread) {
+    // A demo viewer only looks: the ticket stays unread for the support team.
+    if (data.ticket.admin_unread && !admin.readOnly) {
       await markSeenByTeam(id);
       data.ticket.admin_unread = false;
     }
-    return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
+    return adminJson(admin, data, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return fail(error, "Couldn't load the ticket");
   }

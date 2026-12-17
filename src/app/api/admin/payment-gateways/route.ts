@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireRole } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 async function verifyAdmin(request: Request) {
   try {
     const admin = await requireRole(request, ["super_admin", "finance"]);
-    return { user: admin.user };
+    return { user: admin.user, readOnly: admin.readOnly };
   } catch (e) {
     const m = (e as Error).message;
     return { error: m, status: m === "Unauthorized" ? 401 : 403 };
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json({ gateways: data || [] });
+    return adminJson(auth, { gateways: data || [] });
   } catch (error: any) {
     console.error("Admin gateways GET error:", error);
     return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });

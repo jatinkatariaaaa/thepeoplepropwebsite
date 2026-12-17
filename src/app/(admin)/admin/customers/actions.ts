@@ -1,24 +1,28 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader, getAdminUser } from "@/lib/admin-auth";
+import { hideSecrets } from "@/lib/admin-demo";
 import { supabaseAdmin } from "@/lib/supabase";
 import { base, canView, uuid, visibleQueues, type Directory, type Queue } from "./model";
 
+/** Reads only, so a read-only demo viewer may use it too (getAdminReader). */
 export async function searchCustomers(search:string,queue:Queue,page:number): Promise<Directory | null> {
-  const admin = await getAdminUser().catch(() => null);
+  const admin = await getAdminReader().catch(() => null);
   if (!admin || !canView(admin.role) || !visibleQueues(admin.role).includes(queue) ||
     typeof search !== "string" || search.length > 128 || !Number.isInteger(page) || page < 1 || page > 100000) return null;
   const { data,error } = await supabaseAdmin.rpc("customer_360_directory",{
     p_scope:admin.role,p_search:search.trim(),p_queue:queue,p_page:page,
   });
-  return error ? null : data as Directory;
+  if (error) return null;
+  return (admin.readOnly ? hideSecrets(data) : data) as Directory;
 }
 
 type Result = { ok: true } | { ok: false; message: string };
 const failure = (message: string): Result => ({ ok: false, message });
 
 export async function updateCase(customer: string, form: FormData): Promise<Result> {
+  // getAdminUser() without a request never lets a read-only demo viewer through.
   const admin = await getAdminUser().catch(() => null);
   if (!admin || !canView(admin.role)) return failure("Access denied.");
   if (typeof customer !== "string" || !uuid.test(customer) || !(form instanceof FormData)) return failure("Invalid request.");

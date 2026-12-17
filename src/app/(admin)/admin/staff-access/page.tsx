@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { StaffMember } from "@/lib/staff-access";
 import { StaffAccessClient } from "./StaffAccessClient";
@@ -7,7 +7,7 @@ import { StaffAccessClient } from "./StaffAccessClient";
 const pageSize = 25;
 
 export default async function StaffAccessPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const owner = await getAdminUser().catch(() => null);
+  const owner = await getAdminReader().catch(() => null);
   if (owner?.role !== "super_admin") redirect("/dashboard");
 
   const requested = Number((await searchParams).page ?? 1);

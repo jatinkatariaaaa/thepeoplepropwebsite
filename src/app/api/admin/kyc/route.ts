@@ -3,11 +3,12 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireRole } from "@/lib/admin-auth";
 import { attachKycProfiles, kycDocumentIdPattern, kycReviewRoles, maxKycPageSize } from "@/lib/admin-kyc";
 import { removeArchivedKycFiles } from "@/lib/kyc-storage-cleanup";
+import { adminJson } from "@/lib/admin-demo";
 
 async function verifyAdmin(request: Request) {
   try {
     const admin = await requireRole(request, kycReviewRoles);
-    return { user: admin.user };
+    return { user: admin.user, readOnly: admin.readOnly };
   } catch (e) {
     const m = (e as Error).message;
     return { error: m, status: m === "Unauthorized" ? 401 : 403 };
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
       );
     }
 
-    return NextResponse.json({ documents: filtered, count: count || filtered.length });
+    return adminJson(auth, { documents: filtered, count: count || filtered.length });
   } catch {
     console.error("Unable to load KYC requests for the admin API");
     return NextResponse.json({ error: "Could not load KYC requests" }, { status: 500 });

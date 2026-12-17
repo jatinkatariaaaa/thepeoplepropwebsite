@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
 import { attachKycProfiles, kycReviewRoles, maxKycPageSize } from "@/lib/admin-kyc";
 import { supabaseAdmin } from "@/lib/supabase";
 import { KycClient } from "./KycClient";
@@ -60,7 +60,7 @@ async function loadQueue(customer?: string) {
 }
 
 export default async function AdminKycPage({ searchParams }: PageProps<"/admin/kyc">) {
-  const admin = await getAdminUser().catch(() => null);
+  const admin = await getAdminReader().catch(() => null);
   if (!admin || !kycReviewRoles.includes(admin.role)) redirect("/admin");
 
   const { customer } = await searchParams;

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireRole } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 export async function GET(request: Request) {
   try {
-    await requireRole(request, ["super_admin", "finance"]);
+    const admin = await requireRole(request, ["super_admin", "finance"]);
 
     const { searchParams } = new URL(request.url);
     const api_type = searchParams.get("api_type") || "";
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json({ logs: logs || [], total: count || 0, page, limit });
+    return adminJson(admin, { logs: logs || [], total: count || 0, page, limit });
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return NextResponse.json({ error: error.message }, { status: error.message === "Unauthorized" ? 401 : 403 });

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import AdminUsersClient, { type AdminUser } from "./AdminUsersClient";
 import { uuid } from "../customers/model";
@@ -10,7 +10,7 @@ const pageSize = 25;
 const sortableColumns = ["email", "status", "is_admin", "kyc_status", "created_at"];
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
-  const admin = await getAdminUser().catch(() => null);
+  const admin = await getAdminReader().catch(() => null);
   if (!admin) redirect("/admin");
   const canSeePhoneNumbers = ["super_admin", "finance", "support"].includes(admin.role);
 

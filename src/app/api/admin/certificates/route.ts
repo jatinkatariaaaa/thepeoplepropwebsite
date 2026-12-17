@@ -4,6 +4,7 @@ import { logAudit, requireRole } from "@/lib/admin-auth";
 import { IssueError, issueCertificate, type IssueInput } from "@/lib/certificates/admin";
 import { present } from "@/lib/certificates/present";
 import type { CertificateRow } from "@/lib/certificates/types";
+import { adminJson } from "@/lib/admin-demo";
 
 const fail = (error: unknown) => {
   if (error instanceof IssueError) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -16,7 +17,7 @@ const KINDS = ["phase_pass", "funded", "payout", "highest_payout", "award"];
 /** Every certificate, newest first, with the trader's email. Filters: kind, status, q. */
 export async function GET(request: Request) {
   try {
-    await requireRole(request, ["super_admin", "finance", "support"]);
+    const admin = await requireRole(request, ["super_admin", "finance", "support"]);
     const url = new URL(request.url);
     const kind = url.searchParams.get("kind");
     const status = url.searchParams.get("status");
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({
+    return adminJson(admin, {
       certificates: ((rows ?? []) as CertificateRow[]).map((r) => ({ ...present(r), email: emailOf.get(r.user_id) ?? null, note: r.note, createdAt: r.created_at })),
       counts: tally,
     });

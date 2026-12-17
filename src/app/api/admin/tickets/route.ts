@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { logAudit, requireRole } from "@/lib/admin-auth";
 import { DESK_ROLES, TICKET_COLUMNS, fail } from "@/lib/support-desk";
 import { DESK_VIEWS, MAX_MESSAGE, MAX_SUBJECT, isDeskView, isTicketPriority, type DeskTicket, type DeskView, type TicketRow } from "@/lib/support";
+import { adminJson } from "@/lib/admin-demo";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ function scope(q: Query, view: DeskView): Query {
 /** GET /api/admin/tickets?view=needs_reply&q=&page=1 — the inbox, with a count for every view. */
 export async function GET(request: Request) {
   try {
-    await requireRole(request, DESK_ROLES);
+    const admin = await requireRole(request, DESK_ROLES);
     const { searchParams } = new URL(request.url);
     const viewParam = searchParams.get("view");
     const view: DeskView = isDeskView(viewParam) ? viewParam : "needs_reply";
@@ -81,7 +82,7 @@ export async function GET(request: Request) {
     }));
 
     const counts = Object.fromEntries(DESK_VIEWS.map((d, i) => [d.key, counted[i].count ?? 0])) as Record<DeskView, number>;
-    return NextResponse.json({ tickets, total: listed.count ?? tickets.length, page, pageSize: PAGE, counts });
+    return adminJson(admin, { tickets, total: listed.count ?? tickets.length, page, pageSize: PAGE, counts });
   } catch (error) {
     return fail(error, "Couldn't load tickets");
   }

@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { Shield, Plus, Trash2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminRole } from "@/lib/admin-context";
+import { DemoLogins } from "./DemoLogins";
 
 export default function AdminRolesPage() {
   const [admins, setAdmins] = useState<any[]>([]);
@@ -159,6 +160,8 @@ export default function AdminRolesPage() {
       )}
 
       <AdminTable data={admins} columns={columns} loading={loading} />
+
+      {isSuperAdmin && <DemoLogins />}
 
       <AdminModal
         isOpen={isModalOpen}

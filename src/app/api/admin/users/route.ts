@@ -1,25 +1,20 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { getAdminRole } from "@/lib/admin-auth";
+import { getAdminUser } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 // Keep contact numbers out of the customer picker and profile-change audit payloads.
 const profileFields = "id, email, display_name, status, is_admin, kyc_status, created_at, title, first_name, last_name, dob, timezone, street, city, postal_code, country, last_login, global_rank, affiliate_code, suspended_reason";
 
-async function getAdmin() {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll() { return cookieStore.getAll(); } } }
-  );
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const role = await getAdminRole(user.id);
-  if (!role) return null;
-  return { id: user.id, email: user.email || "", role };
+// Any admin. A demo viewer only for GET (getAdminUser refuses it for every other method).
+async function getAdmin(request: Request) {
+  try {
+    const admin = await getAdminUser(request);
+    return { id: admin.user.id, email: admin.email, role: admin.role, readOnly: admin.readOnly };
+  } catch (e) {
+    if ((e as Error).message === "Unauthorized" || (e as Error).message === "Forbidden") return null;
+    throw e;
+  }
 }
 
 async function logAudit(adminId: string, adminEmail: string, action: string, entityType: string, entityId?: string, oldValue?: any, newValue?: any) {
@@ -37,7 +32,7 @@ async function logAudit(adminId: string, adminEmail: string, action: string, ent
 /* GET — Paginated user list with search/filter */
 export async function GET(request: Request) {
   try {
-    const admin = await getAdmin();
+    const admin = await getAdmin(request);
     if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
@@ -74,7 +69,7 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json({ users: users || [], total: count || 0, page, limit });
+    return adminJson(admin, { users: users || [], total: count || 0, page, limit });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -83,7 +78,7 @@ export async function GET(request: Request) {
 /* PATCH — Update user (status, KYC, suspend/ban) */
 export async function PATCH(request: Request) {
   try {
-    const admin = await getAdmin();
+    const admin = await getAdmin(request);
     if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();

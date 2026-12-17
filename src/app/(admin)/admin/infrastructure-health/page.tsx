@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import HealthView from "./HealthView";
 
 export default async function HealthPage() {
-  const admin = await getAdminUser().catch(() => null);
+  const admin = await getAdminReader().catch(() => null);
   if (admin?.role !== "super_admin") redirect("/dashboard");
 
   return <HealthView {...await readMonitor()} />;

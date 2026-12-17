@@ -41,12 +41,11 @@ export default function PlatformsAdminPage() {
 
   async function fetchPlatforms() {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("tpp_platforms")
-      .select("*")
-      .order("created_at", { ascending: true });
-    
-    if (!error && data) {
+    // Through the admin API, not the browser client: a read-only demo viewer has no RLS access here.
+    const res = await fetch("/api/admin/trading/platforms?full=1", { cache: "no-store" }).catch(() => null);
+    const data: any[] | null = res?.ok ? (await res.json()).platforms ?? null : null;
+
+    if (data) {
       setPlatforms(data);
       // Auto-test all platforms
       data.forEach(p => {

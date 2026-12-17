@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { settleReferralInProxy } from "@/lib/referral-proxy";
+import { DEMO_READ_ONLY_MESSAGE } from "@/lib/admin-demo";
+import { supabaseAdmin } from "@/lib/supabase";
 
 // The marketing pages render the same content for everyone. Session refresh can
 // wait until an authenticated screen or auth-aware API is requested. The matcher
@@ -14,12 +16,32 @@ const PUBLIC_SECTIONS = new Set([
 
 export async function proxy(request: NextRequest) {
   const { response, userId } = await refreshSession(request);
+  const demoBlock = await refuseDemoWrite(request, userId);
+  if (demoBlock) return demoBlock;
   try {
     await settleReferralInProxy(request, response, userId);
   } catch (error) {
     console.error("Referral cookie step failed:", error);
   }
   return clearHostOnlyAuthCookies(request, response);
+}
+
+/**
+ * Second lock for read-only demo logins (admin_demo_access). Every admin API route already refuses a demo
+ * viewer for anything but GET and HEAD (getAdminUser); this refuses it here too, before any route runs.
+ * Only non-GET requests to /api/admin from a signed-in user pay for the lookup. A failed lookup lets the
+ * request on to the route, whose own check still applies.
+ */
+async function refuseDemoWrite(request: NextRequest, userId: string | null): Promise<NextResponse | null> {
+  if (!userId || !request.nextUrl.pathname.startsWith("/api/admin/")) return null;
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) return null;
+  const demo = await supabaseAdmin.from("admin_demo_access").select("user_id")
+    .eq("user_id", userId).is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (demo.error || !demo.data) return null;
+  // An account that is also a real admin keeps its admin rights.
+  const role = await supabaseAdmin.from("admin_roles").select("user_id").eq("user_id", userId).maybeSingle();
+  if (role.error || role.data) return null;
+  return NextResponse.json({ error: DEMO_READ_ONLY_MESSAGE }, { status: 403 });
 }
 
 /** Marks a browser whose host-only login cookies were already cleared. */

@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminUser, logAudit } from "@/lib/admin-auth";
 import { generateAccountNumber } from "@/lib/trading";
+import { adminJson } from "@/lib/admin-demo";
 
 const PHASE_INDEX: Record<string, number> = {
   challenge: 1,
@@ -20,7 +21,7 @@ function pctToDecimal(value: unknown, fallback: number) {
 // Returns all trading accounts (joined) for the admin list.
 export async function GET(request: Request) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
 
     const { data, error } = await supabaseAdmin
       .from("trading_accounts")
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
       };
     });
 
-    return NextResponse.json({ accounts });
+    return adminJson(admin, { accounts });
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return NextResponse.json(

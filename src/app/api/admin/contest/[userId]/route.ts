@@ -6,6 +6,7 @@ import { reviewReferralClaim, type ClaimDecision } from "@/lib/referrals";
 import { AccountActionError, suspendAccount } from "@/lib/account-admin";
 import { isUuid } from "@/lib/certificates/types";
 import type { SignupRow } from "@/lib/referral-link";
+import { adminJson } from "@/lib/admin-demo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,10 @@ async function signups(userId: string) {
 /** GET /api/admin/contest/:userId — every sign-up through this referrer's link, with its checks. */
 export async function GET(request: Request, { params }: Ctx) {
   try {
-    await requireRole(request, []);
+    const admin = await requireRole(request, []);
     const { userId } = await params;
     if (!isUuid(userId)) return NextResponse.json({ error: "Unknown referrer" }, { status: 404 });
-    return NextResponse.json({ signups: await signups(userId) }, { headers: { "Cache-Control": "no-store" } });
+    return adminJson(admin, { signups: await signups(userId) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return fail(error, "Couldn't load the sign-ups");
   }

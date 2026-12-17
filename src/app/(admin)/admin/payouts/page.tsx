@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { AdminPayoutsClient } from "./AdminPayoutsClient";
 import { redirect } from "next/navigation";
 import Link from "@/components/IntentLink";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
 import { uuid } from "../customers/model";
 
 export const revalidate = 0;
@@ -13,7 +13,7 @@ export default async function AdminPayoutsPage({ searchParams }: PageProps<"/adm
   const people = supabaseAdmin.from("profiles").select("id, email, display_name, kyc_status");
   const trading = supabaseAdmin.from("accounts").select("id, label, balance, equity, starting_balance");
   if (customer !== undefined) {
-    const admin = await getAdminUser().catch(() => null);
+    const admin = await getAdminReader().catch(() => null);
     if (!admin || !["super_admin","finance"].includes(admin.role) || typeof customer !== "string" || !uuid.test(customer)) redirect("/admin");
     payments.eq("user_id", customer);
     people.eq("id", customer);

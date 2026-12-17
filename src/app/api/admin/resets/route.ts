@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { logAudit, requireRole } from "@/lib/admin-auth";
 import { provisionNextPhase } from "@/lib/account-provisioning";
 import { ActivationError, reopenActivation } from "@/lib/activation-reopen";
+import { adminJson } from "@/lib/admin-demo";
 
 const fail = (error: unknown) => {
   const message = (error as Error).message || "Internal server error";
@@ -12,7 +13,7 @@ const fail = (error: unknown) => {
 /** Reset offers, and passed Access accounts waiting for their fee. */
 export async function GET(request: Request) {
   try {
-    await requireRole(request, ["super_admin", "support", "finance"]);
+    const admin = await requireRole(request, ["super_admin", "support", "finance"]);
     const [{ data: resets }, { data: passed }] = await Promise.all([
       supabaseAdmin.from("account_resets").select("*").order("created_at", { ascending: false }).limit(300),
       supabaseAdmin.from("trading_accounts").select("id, user_id, login, starting_balance, program_key, activation_fee, activation_due_at, passed_at").eq("status", "passed").gt("activation_fee", 0).order("passed_at", { ascending: false }),
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     const profileOf = new Map((profiles ?? []).map((p) => [p.id, p]));
     const sourceOf = new Map((sources ?? []).map((s) => [s.id, s]));
 
-    return NextResponse.json({
+    return adminJson(admin, {
       resets: (resets ?? []).map((r) => ({ ...r, profile: profileOf.get(r.user_id) ?? null, source: sourceOf.get(r.source_account_id) ?? null })),
       activations: activations.map((a) => ({ ...a, profile: profileOf.get(a.user_id) ?? null })),
     });

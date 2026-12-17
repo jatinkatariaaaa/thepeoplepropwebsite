@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { refreshSidebarFlags } from "@/lib/sidebar-flags";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminUser, requireRole, logAudit } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 export async function GET(request: Request) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
 
     // One kind of admin: every admin has a row in admin_roles, and triggers keep profiles.is_admin
     // in step with it (supabase/migrations/20261123130916_unify_admin_access.sql).
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
       admins.push({ id: `profile-${u.id}`, user_id: u.id, role: "super_admin", created_at: u.created_at, email: u.email, display_name: u.display_name });
     }
 
-    return NextResponse.json({ admins });
+    return adminJson(admin, { admins });
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return NextResponse.json({ error: error.message }, { status: error.message === "Unauthorized" ? 401 : 403 });

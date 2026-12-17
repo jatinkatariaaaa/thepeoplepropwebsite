@@ -1,4 +1,6 @@
+import { cache } from 'react';
 import { createServerClient } from '@supabase/ssr';
+import type { User } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
 import type { AdminRole } from '@/lib/admin-context';
@@ -22,24 +24,75 @@ export async function getAdminRole(userId: string): Promise<AdminRole | null> {
   return profile.data?.is_admin === true ? 'super_admin' : null;
 }
 
-export async function getAdminUser(request?: Request) {
+/**
+ * When this account's read-only demo access ends, or null when it has none (admin_demo_access: not
+ * revoked and not yet expired). Demo viewers are never in admin_roles, so the database and every
+ * admin check that does not come through here keeps treating them as an ordinary user.
+ */
+export async function getDemoAccessUntil(userId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin
+    .from('admin_demo_access')
+    .select('expires_at')
+    .eq('user_id', userId)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .maybeSingle();
+  if (error) throw new Error('Unable to verify admin role');
+  return data?.expires_at ?? null;
+}
+
+export interface AdminSession {
+  user: User;
+  role: AdminRole;
+  email: string;
+  /** A demo viewer: sees what a super admin sees, changes nothing. */
+  readOnly: boolean;
+  /** When a demo viewer's access ends. */
+  demoUntil: string | null;
+}
+
+const READ_METHODS = new Set(['GET', 'HEAD']);
+
+async function resolveAdmin(allowDemoViewer: boolean): Promise<AdminSession> {
   const cookieStore = await cookies();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     { cookies: { getAll() { return cookieStore.getAll(); } } }
   );
-  
+
   const { data: { user } } = await supabase.auth.getUser();
-  
+
   if (!user) {
     throw new Error('Unauthorized');
   }
 
+  const email = user.email || '';
   const role = await getAdminRole(user.id);
-  if (!role) throw new Error('Forbidden');
-  return { user, role, email: user.email || '' };
+  if (role) return { user, role, email, readOnly: false, demoUntil: null };
+
+  if (allowDemoViewer) {
+    const demoUntil = await getDemoAccessUntil(user.id);
+    // A demo viewer may look at everything a super admin can, so the existing page and route role
+    // checks let it read. It can never write: see getAdminUser.
+    if (demoUntil) return { user, role: 'super_admin', email, readOnly: true, demoUntil };
+  }
+  throw new Error('Forbidden');
 }
+
+/**
+ * The signed-in admin for an API route. A demo viewer gets through only for GET and HEAD requests;
+ * every other method, and every call without a request (Server Functions), refuses it with 'Forbidden'.
+ */
+export async function getAdminUser(request?: Request): Promise<AdminSession> {
+  return resolveAdmin(!!request && READ_METHODS.has(request.method.toUpperCase()));
+}
+
+/**
+ * The signed-in admin for rendering an admin page or for a Server Function that only reads. Lets a demo
+ * viewer in (readOnly: true). Never use it where something is written. Deduplicated per request.
+ */
+export const getAdminReader = cache(async (): Promise<AdminSession> => resolveAdmin(true));
 
 export async function requireRole(request: Request, allowedRoles: string[]) {
   const admin = await getAdminUser(request);

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getAdminUser, requireRole } from "@/lib/admin-auth";
+import { getAdminReader, getAdminUser, requireRole } from "@/lib/admin-auth";
 import { getVerifiedUserId, jsonError } from "@/lib/api-auth";
 import { isUuid } from "@/lib/certificates/types";
 import { isProgramKey } from "@/data/catalogue";
@@ -22,7 +22,7 @@ export function isBroadcastExpired(expiresAt: string | null, now = Date.now()) {
 }
 
 export async function broadcastAdminPage() {
-  const owner = await getAdminUser().catch(() => null);
+  const owner = await getAdminReader().catch(() => null);
   if (owner?.role !== "super_admin" && owner?.role !== "marketing") redirect("/dashboard");
   return owner;
 }

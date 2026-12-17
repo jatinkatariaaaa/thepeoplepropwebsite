@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation";
-import { getAdminUser } from "@/lib/admin-auth";
+import { getAdminReader } from "@/lib/admin-auth";
+import { hideSecrets } from "@/lib/admin-demo";
 import { supabaseAdmin } from "@/lib/supabase";
 import { canView, uuid, type ProfileData } from "../model";
 import { Unavailable } from "../shared";
 import CustomerProfile from "../CustomerProfile";
 
 export default async function CustomerPage({params}:{params:Promise<{id:string}>}) {
-  const admin = await getAdminUser().catch(()=>null);
+  const admin = await getAdminReader().catch(()=>null);
   if (!admin || !canView(admin.role)) redirect("/admin");
   const { id } = await params;
   if (!uuid.test(id)) notFound();
@@ -16,6 +17,7 @@ export default async function CustomerPage({params}:{params:Promise<{id:string}>
   ]);
   if (record.error) return <Unavailable/>;
   if (!record.data) notFound();
-  return <CustomerProfile key={id} data={record.data as ProfileData} role={admin.role}
+  const data = (admin.readOnly ? hideSecrets(record.data) : record.data) as ProfileData;
+  return <CustomerProfile key={id} data={data} role={admin.role}
     lastLogin={login?.data?.user?.last_sign_in_at ?? null} loginError={!login || !!login.error} />;
 }

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireRole } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 export async function GET(request: Request) {
   try {
     // Only super_admin and finance can view audit logs usually, or maybe everyone depending on rules.
     // We'll restrict to super_admin for safety.
-    await requireRole(request, ["super_admin"]);
+    const admin = await requireRole(request, ["super_admin"]);
     
     const { searchParams } = new URL(request.url);
     const action = searchParams.get("action") || "";
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    return NextResponse.json({ logs: logs || [], total: count || 0, page, limit });
+    return adminJson(admin, { logs: logs || [], total: count || 0, page, limit });
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return NextResponse.json({ error: error.message }, { status: error.message === "Unauthorized" ? 401 : 403 });

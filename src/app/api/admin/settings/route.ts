@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminUser, logAudit } from "@/lib/admin-auth";
+import { adminJson } from "@/lib/admin-demo";
 
 export async function GET(request: Request) {
   try {
-    await getAdminUser(request);
+    const admin = await getAdminUser(request);
 
     const { data: settings, error } = await supabaseAdmin
       .from("admin_settings")
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
       groupedSettings[setting.category][setting.key] = setting.value;
     });
 
-    return NextResponse.json({ settings: groupedSettings, raw: settings || [] });
+    return adminJson(admin, { settings: groupedSettings, raw: settings || [] });
   } catch (error: any) {
     if (error.message === "Unauthorized" || error.message === "Forbidden") {
       return NextResponse.json({ error: error.message }, { status: error.message === "Unauthorized" ? 401 : 403 });
@@ -68,6 +69,9 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true, settings: newSettings });
   } catch (error: any) {
+    if (error.message === "Unauthorized" || error.message === "Forbidden") {
+      return NextResponse.json({ error: error.message }, { status: error.message === "Unauthorized" ? 401 : 403 });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
