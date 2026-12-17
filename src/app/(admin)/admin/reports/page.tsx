@@ -213,16 +213,11 @@ export default function AdminReportsPage() {
       ) : reportData ? (
         <div className="space-y-6">
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="metric-strip">
             {summaryCards.map((card, i) => (
-              <div key={i} className="bg-white rounded-2xl border border-[var(--border)] p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className={`p-2 rounded-lg ${card.color}`}>
-                    <card.icon className={`w-5 h-5 ${card.color.split(" ")[0]}`} />
-                  </div>
-                  <h3 className="font-bold text-[var(--ink-600)]">{card.label}</h3>
-                </div>
-                <p className="text-3xl font-bold text-[var(--ink-950)]">{card.value}</p>
+              <div key={i} className="ops-panel">
+                <small className="flex items-center gap-2"><card.icon size={16} />{card.label}</small>
+                <b>{card.value}</b>
               </div>
             ))}
           </div>

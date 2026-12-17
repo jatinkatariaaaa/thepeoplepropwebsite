@@ -1,3 +1,4 @@
+import { SalesSummary } from "@/components/admin/SalesSummary";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const revalidate = 0;
@@ -25,7 +26,9 @@ export default async function AdminPurchasesPage() {
         <p className="text-[var(--ink-500)]">View all challenge purchases and crypto transactions.</p>
       </div>
 
+      <SalesSummary records={enrichedPurchases} />
       <div className="bg-white rounded-2xl border border-[var(--border)] shadow-sm overflow-hidden">
+        <h2 className="p-5 font-semibold">Purchase ledger · {enrichedPurchases.length} records</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

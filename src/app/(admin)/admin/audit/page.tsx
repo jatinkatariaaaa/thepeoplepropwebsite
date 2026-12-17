@@ -271,7 +271,17 @@ export default function AdminAuditLogsPage() {
             )}
           </div>
 
-          <AdminTable data={logs} columns={columns} loading={loading} pageSize={15} />
+          <AdminTable data={logs} columns={columns} loading={loading} pageSize={15}
+            listTitle="Activity timeline" renderItem={log => (
+              <button type="button" className="record-event" onClick={() => { setSelectedLog(log); setIsModalOpen(true); }}>
+                <time>{format(new Date(log.created_at), "MMM d, HH:mm:ss")}</time>
+                <span className="min-w-0">
+                  <strong className="block capitalize">{log.action.replace(/_/g, " ")} · {log.entity_type}</strong>
+                  <small>{log.admin_email}</small>
+                </span>
+                <span className="text-xs font-semibold">View diff ↗</span>
+              </button>
+            )} />
 
           <AdminModal
             isOpen={isModalOpen}

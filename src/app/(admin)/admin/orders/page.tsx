@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { SalesSummary } from "@/components/admin/SalesSummary";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { ColumnDef } from "@tanstack/react-table";
@@ -162,6 +163,10 @@ export default function AdminOrdersPage() {
         ))}
       </div>
 
+      {!loading && <>
+        <p className="mb-2 text-xs text-[var(--ws-soft)]">Latest {orders.length} orders in this status</p>
+        <SalesSummary records={orders} />
+      </>}
       <AdminTable data={orders} columns={columns} loading={loading} />
 
       <AdminModal

@@ -145,44 +145,32 @@ export function AdminFaqsClient({ initialFaqs }: { initialFaqs: any[] }) {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-[var(--border)] shadow-sm overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-[var(--paper-2)] border-b border-[var(--border)] text-[13px] uppercase tracking-wider text-[var(--ink-500)]">
-              <th className="px-6 py-4 font-medium">Order</th>
-              <th className="px-6 py-4 font-medium">Category</th>
-              <th className="px-6 py-4 font-medium">Question</th>
-              <th className="px-6 py-4 font-medium text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border)]">
-            {faqs.map(faq => (
-              <tr key={faq.id} className="hover:bg-[var(--paper-2)] transition-colors">
-                <td className="px-6 py-4 text-sm text-gray-500">{faq.sort_order}</td>
-                <td className="px-6 py-4 text-sm font-medium">{faq.category}</td>
-                <td className="px-6 py-4 text-sm text-gray-900">{faq.question}</td>
-                <td className="px-6 py-4 text-right space-x-3">
-                  <button onClick={() => {
+      <section className="ops-panel divide-y divide-[var(--ws-line)]">
+        {faqs.map(faq => (
+          <div key={faq.id} className="flex items-start justify-between gap-4 py-4">
+            <details className="min-w-0 flex-1">
+              <summary className="cursor-pointer font-semibold">
+                <small>{faq.sort_order} · {faq.category}{!faq.is_active && " · Hidden"}</small>
+                <span className="mt-2 block">{faq.question}</span>
+              </summary>
+              <p className="mt-3 whitespace-pre-wrap leading-relaxed text-[var(--ws-soft)]">{faq.answer}</p>
+            </details>
+            <div className="flex shrink-0 gap-4">
+                  <button aria-label="Edit faq" onClick={() => {
                     setForm({ question: faq.question, answer: faq.answer, category: faq.category, sort_order: faq.sort_order, is_active: faq.is_active });
                     setEditingId(faq.id);
                     setIsAdding(false);
-                  }} className="text-gray-500 hover:text-black">
+                  }} className="text-[var(--ws-soft)] hover:text-[var(--ws-ink)]">
                     <Edit2 className="w-4 h-4" />
                   </button>
-                  <button onClick={() => handleDelete(faq.id)} className="text-red-400 hover:text-red-600">
+                  <button aria-label="Delete FAQ" onClick={() => handleDelete(faq.id)} className="text-red-400 hover:text-red-600">
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </td>
-              </tr>
-            ))}
-            {faqs.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-6 py-8 text-center text-gray-500">No FAQs found.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </div>
+          </div>
+        ))}
+        {!faqs.length && <p>No FAQs found.</p>}
+      </section>
     </div>
   );
 }

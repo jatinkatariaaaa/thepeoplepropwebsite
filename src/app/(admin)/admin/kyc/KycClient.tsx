@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { ReviewQueue } from "@/components/admin/ReviewQueue";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { ColumnDef } from "@tanstack/react-table";
@@ -461,7 +462,17 @@ export function KycClient({ initialDocuments }: KycClientProps) {
       </div>
 
       {/* Table */}
-      <AdminTable data={filteredDocs} columns={columns} pageSize={15} />
+      <ReviewQueue rows={filteredDocs} title="Applications" action="Review documents" onReview={openViewModal}
+        summary={d => docTypeLabels[d.document_type] || d.document_type}
+        details={d => [
+          ["Document", docTypeLabels[d.document_type] || d.document_type],
+          ["Country", d.country || "—"],
+          ["Submitted", format(new Date(d.created_at), "MMM d, yyyy")],
+          ["Expires", d.expires_at ? format(new Date(d.expires_at), "MMM d, yyyy") : "—"],
+          ["Hosted files", d.storage_cleanup_completed_at ? "Removed" : d.has_hosted_files ? "On file" : "—"],
+        ]}>
+        <AdminTable data={filteredDocs} columns={columns} pageSize={15} />
+      </ReviewQueue>
 
       <AdminModal
         isOpen={Boolean(bulkDocumentIds)}

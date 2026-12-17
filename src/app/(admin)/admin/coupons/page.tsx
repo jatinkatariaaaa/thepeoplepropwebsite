@@ -2,10 +2,9 @@
 
 import { useCallback, useState, useEffect, type FormEvent } from "react";
 import { AdminTable } from "@/components/admin/AdminTable";
-import { AdminModal } from "@/components/admin/AdminModal";
 import { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import { Ticket, Plus, Trash2, Power, PowerOff, X } from "lucide-react";
+import { Ticket, Trash2, Power, PowerOff, X } from "lucide-react";
 import { toast } from "sonner";
 import { couponAccountKey, type CouponAccount, type CouponProgram } from "@/lib/coupon-eligibility";
 
@@ -31,7 +30,6 @@ export default function AdminCouponsPage() {
   const [programs, setPrograms] = useState<CouponProgram[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [code, setCode] = useState("");
   const [discountPercent, setDiscountPercent] = useState("");
   const [maxUses, setMaxUses] = useState("");
@@ -93,7 +91,6 @@ export default function AdminCouponsPage() {
       if (!res.ok) throw new Error(data.error || "Could not create the coupon.");
       
       toast.success("Coupon created successfully");
-      setIsModalOpen(false);
       setCode("");
       setDiscountPercent("");
       setMaxUses("");
@@ -260,21 +257,10 @@ export default function AdminCouponsPage() {
           </h1>
           <p className="text-[var(--ink-500)] mt-1">Create and manage promotional codes for challenges.</p>
         </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-[var(--ink-950)] text-white rounded-xl font-bold hover:bg-black transition-colors"
-        >
-          <Plus className="w-4 h-4" /> New Coupon
-        </button>
       </div>
-
-      <AdminTable data={coupons} columns={columns} loading={loading} />
-
-      <AdminModal
-        isOpen={isModalOpen}
-        onClose={() => { if (!creating) setIsModalOpen(false); }}
-        title="Create Discount Coupon"
-      >
+      <div className="coupon-editor">
+        <section className="ops-panel">
+          <h2 className="mb-5 text-lg font-semibold">Create discount</h2>
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -395,13 +381,28 @@ export default function AdminCouponsPage() {
             </div>
           )}
           <div className="flex justify-end gap-3 mt-6">
-            <button type="button" disabled={creating} onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-[var(--ink-500)] font-semibold">Cancel</button>
-            <button type="submit" disabled={creating || !hasValidScope} className="px-4 py-2 bg-[var(--ink-950)] text-white rounded-xl font-bold disabled:opacity-50">
+            <button type="submit" disabled={creating || !hasValidScope} className="ops-primary w-full disabled:opacity-50">
               {creating ? "Creating…" : "Create Coupon"}
             </button>
           </div>
         </form>
-      </AdminModal>
+        </section>
+        <section className="ops-panel ops-night coupon-preview">
+          <div>
+            <small>Coupon preview</small>
+            <h2>{Math.min(100, Math.max(0, Number(discountPercent) || 0))}% off</h2>
+            <strong className="block text-xl">{code || "COUPON CODE"}</strong>
+            <p className="mt-5 border-t border-dashed border-white/30 pt-4 text-sm">
+              {appliesTo === "selected" ? `${selectedAccounts.length} eligible account options` : "All accounts"}
+              {maxUses && ` · ${maxUses} uses`}
+            </p>
+            {expiresAt && <small>Expires {expiresAt.replace("T", " ")}</small>}
+          </div>
+          <Ticket size={34} className="shrink-0" />
+        </section>
+      </div>
+      <h2 className="mb-4 mt-7 font-semibold">Recent coupons</h2>
+      <AdminTable data={coupons} columns={columns} loading={loading} />
     </div>
   );
 }

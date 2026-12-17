@@ -7,9 +7,11 @@ import { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { Shield, Plus, Trash2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { useAdminRole } from "@/lib/admin-context";
+import { getAdminNavigation } from "@/components/admin/AdminSidebar";
+import { useAdminRole, type AdminRole } from "@/lib/admin-context";
 
 export default function AdminRolesPage() {
+  const [scope, setScope] = useState<AdminRole | "all">("all");
   const [admins, setAdmins] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const { role: myRole } = useAdminRole();
@@ -158,7 +160,24 @@ export default function AdminRolesPage() {
         </div>
       )}
 
-      <AdminTable data={admins} columns={columns} loading={loading} />
+      <div className="ops-tabs mb-4">
+        {(["all", "super_admin", "finance", "support", "marketing"] as const).map(role => (
+          <button type="button" key={role} aria-pressed={scope === role} className="capitalize" onClick={() => setScope(role)}>
+            {role.replace("_", " ")} · {role === "all" ? admins.length : admins.filter(a => a.role === role).length}
+          </button>
+        ))}
+      </div>
+      <div className={scope === "all" ? "" : "admin-payout-layout"}>
+        <AdminTable data={scope === "all" ? admins : admins.filter(a => a.role === scope)} columns={columns} loading={loading} />
+        {scope !== "all" && <aside className="ops-panel space-y-4">
+          <h2 className="font-semibold capitalize">{scope.replace("_", " ")} navigation</h2>
+          {getAdminNavigation(scope).map(group => (
+            <div key={group.title}><small>{group.title}</small>
+              <p className="mt-1 leading-relaxed">{group.items.map(item => item.label).join(" · ")}</p>
+            </div>
+          ))}
+        </aside>}
+      </div>
 
       <AdminModal
         isOpen={isModalOpen}
@@ -185,9 +204,9 @@ export default function AdminRolesPage() {
               className="w-full border border-[var(--border)] rounded-xl p-2.5 outline-none focus:border-[var(--ink-950)] bg-white"
             >
               <option value="super_admin">Super Admin (Full Access)</option>
-              <option value="finance">Finance (Orders, Reports, Dashboards)</option>
-              <option value="support">Support (Tickets, Users, Orders)</option>
-              <option value="marketing">Marketing (Coupons, CMS, Dashboards)</option>
+              <option value="finance">Finance</option>
+              <option value="support">Support</option>
+              <option value="marketing">Marketing</option>
             </select>
           </div>
           <div className="flex justify-end gap-3 mt-6">

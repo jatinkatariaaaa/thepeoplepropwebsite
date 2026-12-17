@@ -141,11 +141,11 @@ export default function AdminResetsPage() {
           )}
         </Panel>
 
-        <div className="grid content-start gap-4">
+        <div className="grid min-w-0 grid-cols-1 content-start gap-4">
           <Panel>
             <PanelHead as="h3" icon={Plus} title="Grant a reset" sub="For a breached account that falls outside the automatic rules." />
             <form
-              className="grid gap-3 p-5"
+              className="grid grid-cols-1 gap-3 p-5"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!grant.accountId.trim()) return toast.error("Paste the account ID");
@@ -156,7 +156,7 @@ export default function AdminResetsPage() {
                 <span className={fieldLabel}>Account ID</span>
                 <input value={grant.accountId} onChange={(e) => setGrant({ ...grant, accountId: e.target.value })} placeholder="From Trading Accounts" className={cn(field(), "g-num text-[13px]")} />
               </label>
-              <div className="grid grid-cols-[110px_1fr] gap-3">
+              <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-3">
                 <label>
                   <span className={fieldLabel}>Claim within</span>
                   <input type="number" min={1} max={720} value={grant.hours} onChange={(e) => setGrant({ ...grant, hours: e.target.value })} className={cn(field(), "g-num")} />
@@ -177,12 +177,12 @@ export default function AdminResetsPage() {
             {activations.length === 0 ? (
               <p className="px-5 py-7 text-center text-[13px] text-[var(--g-muted-ink)]">No account is waiting for its fee.</p>
             ) : (
-              <ul className="grid gap-2 p-3">
+              <ul className="grid grid-cols-1 gap-2 p-3">
                 {activations.map((a) => {
                   const late = a.activation_due_at ? new Date(a.activation_due_at).getTime() < Date.now() : false;
                   return (
                     <li key={a.id} className="rounded-[18px] bg-black/[0.035] p-4">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="truncate text-[13.5px] font-semibold text-[var(--g-ink)]">{a.profile?.email ?? "—"}</p>
                           <p className="g-num mt-0.5 text-[12.5px] text-[var(--g-muted-ink)]">

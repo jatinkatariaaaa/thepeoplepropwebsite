@@ -65,6 +65,7 @@ export function AffiliatesClient({ initialAffiliates, statusCounts, totalEarning
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState<string | null>(null);
 
+  const [ranking, setRanking] = useState<"total_earnings" | "total_referrals">("total_earnings");
   const [selectedAffiliate, setSelectedAffiliate] = useState<Affiliate | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -341,7 +342,7 @@ export function AffiliatesClient({ initialAffiliates, statusCounts, totalEarning
           return (
             <button
               key={stat.key}
-              onClick={() => setStatusFilter(isActive ? "all" : stat.key)}
+              onClick={() => setStatusFilter(isActive || stat.key === "earnings" ? "all" : stat.key)}
               className={`p-4 rounded-2xl border transition-all text-left ${
                 isActive
                   ? "border-[var(--ink-950)] bg-[var(--ink-950)] text-white shadow-md"
@@ -390,8 +391,26 @@ export function AffiliatesClient({ initialAffiliates, statusCounts, totalEarning
         />
       </div>
 
-      {/* Table */}
-      <AdminTable data={filteredAffiliates} columns={columns} pageSize={15} />
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Top partners</h2>
+          <div className="ops-tabs">
+            <button aria-pressed={ranking === "total_earnings"} onClick={() => setRanking("total_earnings")}>Earnings</button>
+            <button aria-pressed={ranking === "total_referrals"} onClick={() => setRanking("total_referrals")}>Referrals</button>
+          </div>
+        </div>
+        <div className="metric-strip">
+          {[...filteredAffiliates].sort((a, b) => Number(b[ranking]) - Number(a[ranking])).slice(0, 3).map((partner, i) => (
+            <button key={partner.user_id} className="ops-panel text-left" onClick={() => openViewModal(partner)}>
+              <small>#{i + 1} · {partner.referral_code}</small>
+              <strong className="block truncate">{partner.profiles?.display_name || partner.profiles?.email}</strong>
+              <b>{ranking === "total_earnings" ? "$" : ""}{Number(partner[ranking] ?? 0).toLocaleString("en-US")}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+      <h2 className="font-semibold">Affiliate performance</h2>
+      <AdminTable data={filteredAffiliates} columns={columns} searchable={false} pageSize={15} />
 
       {/* View Modal */}
       <AdminModal

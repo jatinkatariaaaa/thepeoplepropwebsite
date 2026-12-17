@@ -67,6 +67,7 @@ export default function AdminCertificatesPage() {
   const [kind, setKind] = useState<CertificateKind | "all">("all");
   const [status, setStatus] = useState<"active" | "revoked" | "all">("active");
   const [query, setQuery] = useState("");
+  const [gallery, setGallery] = useState(true);
   const [viewing, setViewing] = useState<Row | null>(null);
 
   const load = useCallback(async () => {
@@ -109,6 +110,10 @@ export default function AdminCertificatesPage() {
         <Panel>
           <PanelHead icon={FileBadge} title="All certificates" sub={loading ? "Loading…" : `${rows.length} shown`} />
           <div className="flex flex-wrap items-center gap-3 px-5 pb-4">
+            <div className="ops-tabs">
+              <button aria-pressed={gallery} onClick={() => setGallery(true)}>Gallery</button>
+              <button aria-pressed={!gallery} onClick={() => setGallery(false)}>Table</button>
+            </div>
             <div className={cn(segment.wrap, "flex-wrap")}>
               {(["all", "phase_pass", "funded", "payout", "highest_payout", "award"] as const).map((k) => (
                 <button key={k} type="button" onClick={() => setKind(k)} className={cn(segment.item(kind === k), "px-3 text-[12.5px]")}>
@@ -138,6 +143,23 @@ export default function AdminCertificatesPage() {
             <Empty icon={FileBadge} title="No certificates match">
               Change the filters, or issue one from the panel on the right.
             </Empty>
+          ) : gallery ? (
+            <div className="cert-gallery" data-lenis-prevent="">
+              {rows.map(r => {
+                const Icon = ICON[r.kind];
+                return (
+                  <button key={r.id} className="cert-tile" onClick={() => setViewing(r)}>
+                    <span className="flex items-center justify-between gap-2">
+                      <Icon size={20} /><small>{r.isTest ? "TEST · " : ""}{r.status === "active" ? "Live" : "Revoked"}</small>
+                    </span>
+                    <strong>{certificateTitle(r)}</strong>
+                    <span>{r.traderName}</span>
+                    <b>{detail(r)}</b>
+                    <small>{r.number} · {r.issuedOn}</small>
+                  </button>
+                );
+              })}
+            </div>
           ) : (
             <div className={table.scroll}>
               <table className="w-full min-w-[640px] border-collapse">
@@ -730,7 +752,7 @@ function Viewer({ row, onClose, onChanged }: { row: Row; onClose: () => void; on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label={certificateTitle(row)}>
-      <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-[28px] bg-[#f4f6f5] p-3 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div data-lenis-prevent="" className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-[28px] bg-[#f4f6f5] p-3 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="relative aspect-[1.6] w-full overflow-hidden rounded-[20px] bg-[#0b0f0e]">
           <Image src={`${certificateImagePath(row.id)}?v=${row.status}-${row.traderName.length}`} alt={certificateTitle(row)} fill className="object-contain" unoptimized />
           <button type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-black/50 text-white hover:bg-black/70">
