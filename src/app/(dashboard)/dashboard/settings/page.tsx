@@ -6,7 +6,7 @@ import { countryOptions } from "@/data/countries";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { User, Lock } from "lucide-react";
-import { Chip, Notice, PageTitle, Panel, PanelHead, SelectChevron, Spinner, btn, field, fieldLabel, segment, selectField } from "@/components/dashboard/glass";
+import { Notice, PageTitle, Panel, PanelHead, SelectChevron, Spinner, btn, field, fieldLabel, segment, selectField } from "@/components/dashboard/glass";
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
@@ -31,6 +31,7 @@ export default function SettingsPage() {
   const [message, setMessage] = useState("");
 
   // Security tab state
+  const [canSetFirstPassword, setCanSetFirstPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -44,9 +45,13 @@ export default function SettingsPage() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
 
-        const res = await fetch("/api/user/settings", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
+        const [res, passwordStatus] = await Promise.all([
+          fetch("/api/user/settings", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          }),
+          supabase.rpc("can_set_first_google_password"),
+        ]);
+        setCanSetFirstPassword(passwordStatus.data === true);
 
         if (res.ok) {
           const { profile } = await res.json();
@@ -107,7 +112,7 @@ export default function SettingsPage() {
   const handlePasswordChange = async () => {
     setSecurityMessage(null);
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if ((!canSetFirstPassword && !currentPassword) || !newPassword || !confirmPassword) {
       setSecurityMessage({ type: 'error', text: 'Please fill in all fields.' });
       return;
     }
@@ -122,39 +127,48 @@ export default function SettingsPage() {
 
     setSecurityLoading(true);
     try {
-      // Verify current password by re-authenticating
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user?.email) {
-        setSecurityMessage({ type: 'error', text: 'No active session found. Please log in again.' });
-        setSecurityLoading(false);
-        return;
+      if (!canSetFirstPassword) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user?.email) {
+          setSecurityMessage({ type: "error", text: "Please sign in again." });
+          return;
+        }
+
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: currentPassword,
+        });
+        if (signInError) {
+          setSecurityMessage({
+            type: "error",
+            text: signInError.code === "invalid_credentials" ? "Current password is incorrect." : signInError.message,
+          });
+          return;
+        }
       }
 
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: session.user.email,
-        password: currentPassword,
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+        ...(canSetFirstPassword ? {} : { current_password: currentPassword }),
       });
-
-      if (signInError) {
-        setSecurityMessage({ type: 'error', text: 'Current password is incorrect.' });
-        setSecurityLoading(false);
-        return;
-      }
-
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
 
       if (updateError) {
         setSecurityMessage({ type: 'error', text: updateError.message });
       } else {
-        setSecurityMessage({ type: 'success', text: 'Password updated successfully!' });
+        setSecurityMessage({
+          type: "success",
+          text: canSetFirstPassword ? "Password set. You can now sign in with your email and password." : "Password updated successfully!",
+        });
+        setCanSetFirstPassword(false);
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
       }
     } catch {
       setSecurityMessage({ type: 'error', text: 'An unexpected error occurred.' });
+    } finally {
+      setSecurityLoading(false);
     }
-    setSecurityLoading(false);
   };
 
   if (isLoading) {
@@ -391,20 +405,27 @@ export default function SettingsPage() {
 
           <div className="space-y-6">
             <Panel>
-              <PanelHead title="Change Password" sub="Update your password to keep your account secure." />
+              <PanelHead
+                title={canSetFirstPassword ? "Set Password" : "Change Password"}
+                sub={canSetFirstPassword ? "Add email and password as a sign-in option." : "Update your password to keep your account secure."}
+              />
 
               <div className="p-5 sm:p-6 lg:p-8">
                 <div className="max-w-md space-y-5">
-                  <div>
-                    <label className={fieldLabel}>Current Password</label>
-                    <input
-                      type="password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Enter your current password"
-                      className={field()}
-                    />
-                  </div>
+                  {!canSetFirstPassword && (
+                    <div>
+                      <label htmlFor="current-password" className={fieldLabel}>Current Password</label>
+                      <input
+                        id="current-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Enter your current password"
+                        className={field()}
+                      />
+                    </div>
+                  )}
 
                   <div>
                     <label className={fieldLabel}>New Password</label>
@@ -441,7 +462,7 @@ export default function SettingsPage() {
                     disabled={securityLoading}
                     className={btn.lime}
                   >
-                    {securityLoading ? "Updating..." : "Update Password"}
+                    {securityLoading ? "Saving..." : canSetFirstPassword ? "Set Password" : "Update Password"}
                   </button>
                 </div>
               </div>
