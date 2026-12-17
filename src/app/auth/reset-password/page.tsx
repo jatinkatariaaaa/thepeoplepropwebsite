@@ -75,7 +75,9 @@ export default function ResetPasswordPage() {
     try {
       const { error: updateError } = await recovery.current.auth.updateUser({ password });
       if (updateError) throw updateError;
-      await recovery.current.auth.signOut({ scope: "local" });
+      // End every session on the account, not just this recovery one: a phone or browser still signed in
+      // with the old password must lose access too, and Supabase keeps those sessions alive otherwise.
+      await recovery.current.auth.signOut({ scope: "global" });
       recovery.current = null;
       setPassword("");
       setConfirmPassword("");

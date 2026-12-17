@@ -155,9 +155,15 @@ export default function SettingsPage() {
       if (updateError) {
         setSecurityMessage({ type: 'error', text: updateError.message });
       } else {
+        // A new password must lock out every other phone and browser still signed in with the old one;
+        // Supabase keeps their sessions alive otherwise. This device stays signed in.
+        const { error: othersError } = await supabase.auth.signOut({ scope: "others" });
+        const saved = canSetFirstPassword ? "Password set. You can now sign in with your email and password." : "Password updated.";
         setSecurityMessage({
           type: "success",
-          text: canSetFirstPassword ? "Password set. You can now sign in with your email and password." : "Password updated successfully!",
+          text: othersError
+            ? `${saved} Other devices could not be signed out, so log out to sign out everywhere.`
+            : `${saved} All your other devices have been signed out.`,
         });
         setCanSetFirstPassword(false);
         setCurrentPassword("");
