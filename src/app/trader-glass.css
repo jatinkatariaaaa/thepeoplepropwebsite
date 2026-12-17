@@ -1,13 +1,13 @@
 /* Scoped to the trader shell. Only floating navigation blurs the content behind it. */
 .workspace.v2-scope.trader-glass {
   --g-lime: #dcf99e;
-  --g-ink: #152439;
-  --g-muted-ink: #506278;
+  --g-ink: #191919;
+  --g-muted-ink: #616161;
   --g-emerald: #06755f;
-  --ws-canvas: #f1f5f8;
+  --ws-canvas: #f5f5f5;
   --ws-ink: var(--g-ink);
   --ws-soft: var(--g-muted-ink);
-  --ws-line: #163b5d1a;
+  --ws-line: #00000017;
   --ws-1: #158d79;
   --ws-2: #b7d666;
   --ws-3: #8a94f4;
@@ -17,34 +17,24 @@
   --edge: #ffffffed;
   --glint: #ffffffeb;
   --lift:
-    0 9px 28px -12px #22486520, 0 2px 6px #162c4d06,
+    0 9px 28px -12px #00000014, 0 2px 6px #00000006,
     inset 0 1px 1px var(--glint);
-  --sea: #c1eee0;
-  --sky: #dce4ff;
-  --citrus: #edf8ce;
-  --wash:
-    radial-gradient(ellipse 42% 510px at 20% 0%, var(--sea), transparent),
-    radial-gradient(ellipse 50% 620px at 99% 13%, var(--sky), transparent),
-    radial-gradient(ellipse 40% 600px at 58% 590px, var(--citrus), transparent);
-  background: var(--wash), var(--ws-canvas);
+  background: var(--ws-canvas);
 }
 html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
-  --ws-canvas: #0d1420;
-  --ws-surface: #1d2b3b;
-  --ws-soft: #b7c8db;
-  --ws-accent: #b1f1d0;
-  --ws-line: #c6e4fb22;
-  --g-ink: #f3f7fc;
-  --g-muted-ink: #b6c4d6;
-  --mist: #162433d9;
-  --frost: #192737f2;
-  --edge: #c8e4ff1a;
-  --glint: #e0ffff0c;
-  --sea: #12383b;
-  --sky: #242e50;
-  --citrus: #1b3234;
-  --lift: inset 0 1px 0 var(--glint), 0 9px 24px -12px #01081455;
-  background: var(--wash), var(--ws-canvas);
+  --ws-canvas: #0b0b0b;
+  --ws-surface: #242424;
+  --ws-soft: #bfbfbf;
+  --ws-accent: #dcf99e;
+  --ws-line: #ffffff21;
+  --g-ink: #f6f6f6;
+  --g-muted-ink: #bfbfbf;
+  --mist: #191919ed;
+  --frost: #212121f2;
+  --edge: #ffffff18;
+  --glint: #ffffff0c;
+  --lift: inset 0 1px 0 var(--glint), 0 9px 24px -12px #0007;
+  background: var(--ws-canvas);
 }
 .trader-glass .desk-rail,
 .trader-glass > div > header {
@@ -65,13 +55,61 @@ html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
   background: color-mix(in srgb, var(--ws-canvas) 68%, transparent);
   border-radius: 100px;
 }
-.trader-glass > div > header > div:first-child > div:first-child {
+.trader-glass .desk-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: linear-gradient(145deg, #47797a, #163c46 70%);
-  box-shadow:
-    inset 0 1px 1px #ffffff7a,
-    0 3px 9px #14464a20;
-  color: #efffd2;
+  background: conic-gradient(
+    from 40deg,
+    #b4db63,
+    #f4ffdc,
+    #89a646,
+    #e3ffac,
+    #b4db63
+  );
+  box-shadow: 0 2px 7px #0002;
+}
+.trader-glass .desk-avatar span {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 4px);
+  aspect-ratio: 1;
+  border-radius: inherit;
+  background: linear-gradient(145deg, #414141, #111 65%);
+  color: #efffd0;
+  border: 2px solid var(--ws-surface);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.trader-glass .desk-avatar svg {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  padding: 3px;
+  background: var(--g-lime);
+  color: #181818;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ws-surface);
+}
+.trader-glass .desk-avatar:hover span {
+  background: #333;
+}
+@media (max-width: 639px) {
+  .trader-glass .desk-avatar {
+    width: 36px;
+  }
+  .trader-glass .desk-avatar span {
+    font-size: 12px;
+  }
+  .trader-glass .desk-avatar svg {
+    width: 14px;
+    height: 14px;
+  }
 }
 @media (min-width: 1024px) {
   .trader-glass > aside {
@@ -121,7 +159,7 @@ html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
   flex: none;
 }
 .trader-glass .desk-rail nav a[aria-current] > .absolute {
-  background: linear-gradient(116deg, #e3fab9, #c4f2df);
+  background: linear-gradient(116deg, #e3fab9, #dcf99e);
   box-shadow:
     inset 0 1px 1px #fff9,
     0 2px 6px #0a58450e;
@@ -159,12 +197,12 @@ html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
 .trader-glass .ws-hero,
 .trader-glass .desk-paid {
   background:
-    radial-gradient(ellipse at 104% 18%, #407972, transparent 53%),
-    linear-gradient(125deg, #101d31, #12333f);
+    radial-gradient(ellipse at 104% 18%, #393939, transparent 53%),
+    linear-gradient(125deg, #101010, #202020);
   border-radius: 23px;
   box-shadow:
     inset 0 1px 2px #ffffff54,
-    0 12px 24px -13px #15354263;
+    0 12px 24px -13px #00000055;
 }
 .trader-glass .ws-hero .ws-waves {
   width: 70%;
@@ -229,7 +267,7 @@ html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
   border: none;
 }
 .trader-glass .ws-account[data-selected="true"] {
-  background: linear-gradient(90deg, #71d4971c, transparent);
+  background: linear-gradient(90deg, #b3d5731c, transparent);
   box-shadow: inset 3px 0 #5abe99;
 }
 .trader-glass .ws-columns {
@@ -261,23 +299,13 @@ html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: #146c57;
-  background: linear-gradient(140deg, #e3fff2, #b3f1de);
-  box-shadow:
-    inset 0 1px 1px #fff9,
-    0 3px 8px #1630430a;
+  color: var(--ws-ink);
+  background: var(--ws-canvas);
+  border: 1px solid var(--ws-line);
 }
-.trader-glass .desk-shortcuts a:nth-child(2) span {
-  color: #514c9d;
-  background: linear-gradient(140deg, #ecebff, #d4d4ff);
-}
-.trader-glass .desk-shortcuts a:nth-child(3) span {
-  color: #215d97;
-  background: linear-gradient(140deg, #e2f4ff, #bcdfff);
-}
-.trader-glass .desk-shortcuts a:nth-child(4) span {
-  color: #48621f;
-  background: linear-gradient(140deg, #eefed1, #dcf6ab);
+.trader-glass .desk-shortcuts a:hover span {
+  background: var(--g-lime);
+  color: #171717;
 }
 .trader-glass .desk-shortcuts a > svg {
   margin-left: auto;
@@ -358,7 +386,7 @@ html[data-dash="dark"] .workspace.v2-scope.trader-glass:not(.admin-scope) {
 }
 .trader-glass .desk-paid p {
   font-size: 12px;
-  color: #dfedfa;
+  color: #e4e4e4;
 }
 .trader-glass .desk-health {
   position: relative;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, ChevronRight, LifeBuoy, Megaphone, Plus, Search } from "lucide-react";
+import { Bell, ChevronRight, LifeBuoy, Megaphone, Pencil, Plus, Search } from "lucide-react";
 import Link from "@/components/IntentLink";
 import { usePathname, useRouter } from "next/navigation";
 import { ANNOUNCEMENT_READ_EVENT, ANNOUNCEMENTS_PATH, type AnnouncementBell } from "@/lib/broadcasts";
@@ -100,7 +100,9 @@ export function DashboardHeader() {
           session.user.email?.split("@")[0] ||
           "Trader";
         setDisplayName(firstName);
-        setInitials(firstName.charAt(0).toUpperCase());
+        const names = profile?.display_name?.trim().split(/\s+/) ?? [];
+        const lastName = profile?.last_name?.trim() || (names.length > 1 ? names.at(-1) : "");
+        setInitials((Array.from(String(firstName).trim())[0] || "T") + (Array.from(String(lastName || ""))[0] || ""));
 
         const { data: rows } = await supabase
           .from("user_notifications")
@@ -162,9 +164,10 @@ export function DashboardHeader() {
     <header className="relative mt-16 flex w-full items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:mt-0 lg:px-8 lg:pt-7">
       {/* Greeting */}
       <div className="flex min-w-0 items-center gap-3">
-        <div className="g-card-dark g-hair hidden h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold text-white sm:grid">
-          {initials || "?"}
-        </div>
+        <Link href="/dashboard/settings" className="desk-avatar" aria-label="Edit profile" title="Edit profile">
+          <span aria-hidden="true">{initials.toUpperCase() || "TP"}</span>
+          <Pencil size={17} strokeWidth={2.3} aria-hidden="true" />
+        </Link>
         <div className="min-w-0">
           <h1 className="truncate text-[20px] font-semibold tracking-[-0.03em] text-[var(--g-ink)] sm:text-[22px]">
             Hi, {displayName || "..."}
