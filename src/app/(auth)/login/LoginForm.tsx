@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import { createRecoveryClient, RESET_PASSWORD_PATH } from "@/lib/password-recovery";
 import { AuthHeading, AuthNotices, AuthShell, authField, authLabel } from "@/components/v2/glass/auth-shell";
 import { href } from "@/components/v2/glass/routes";
 
@@ -45,7 +46,12 @@ function GoogleIcon() {
 
 
 /** The sign-in / sign-up form. The page decides the starting mode and whether the visitor came from a referral link. */
-export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "signup"; invited: boolean }) {
+export function LoginForm({ initialMode, invited, passwordReset, oauthError }: {
+  initialMode: Mode;
+  invited: boolean;
+  passwordReset: boolean;
+  oauthError: boolean;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [show, setShow] = useState(false);
@@ -53,11 +59,13 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
   const [pw, setPw] = useState("");
   const [terms, setTerms] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(oauthError
+    ? "Google sign-in could not finish. If you created an account with email, try signing in with your password or use Forgot password."
+    : null);
+  const [success, setSuccess] = useState<string | null>(passwordReset ? "Password updated. Sign in with your new password." : null);
 
   const isEmailValid = email.length === 0 || /^\S+@\S+\.\S+$/.test(email);
-  const isPwValid = pw.length === 0 || pw.length >= 8;
+  const isPwValid = mode !== "signup" || pw.length === 0 || pw.length >= 8;
 
   const goNext = useCallback(() => {
     const target = redirectTarget();
@@ -78,24 +86,61 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
     setMode(next);
   }
 
-  const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleCredentials = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!email || !pw) {
-      setError("Please fill in all fields.");
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !pw) {
+      setError("Enter your email and password.");
       return;
     }
-    if (pw.length < 8) {
+    if (mode === "signup" && pw.length < 8) {
       setError("Password must be at least 8 characters.");
+      return;
+    }
+    if (mode === "signup" && !terms) {
+      setError("You must agree to the Terms of Service and Risk Disclosure.");
       return;
     }
 
     setLoading(true);
     try {
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pw });
+      let finishPartnerReferral = false;
+      if (mode === "signup") {
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: normalizedEmail, password: pw, terms }),
+        });
+        const signup = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(signup?.error ?? "Could not create your account. Please try again.");
+        finishPartnerReferral = signup?.finishPartnerReferral === true;
+
+        // The sign-in form uses the credentials already in memory.
+        setEmail(normalizedEmail);
+        setShow(false);
+        selectMode("signin");
+      }
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password: pw,
+      });
+      if (signInError?.code === "invalid_credentials" || signInError?.code === "email_not_confirmed") {
+        throw new Error("Could not sign in with that email and password. Use Forgot password or continue with Google if you originally signed up with Google.");
+      }
       if (signInError) throw signInError;
-      goNext();
+
+      setPw("");
+      if (finishPartnerReferral) {
+        const finish = new URL("/auth/partner-referral", window.location.origin);
+        finish.searchParams.set("next", redirectTarget());
+        window.location.assign(finish.href);
+      } else {
+        goNext();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An authentication error occurred.");
     } finally {
@@ -185,9 +230,11 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
                 }
                 setLoading(true);
                 try {
-                  const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-                    redirectTo: window.location.origin + '/auth/reset-password',
-                  });
+                  const redirectTo = new URL(RESET_PASSWORD_PATH, process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin).href;
+                  const { error: resetError } = await createRecoveryClient().auth.resetPasswordForEmail(
+                    email.trim().toLowerCase(),
+                    { redirectTo },
+                  );
                   if (resetError) throw resetError;
                   setSuccess("Check your email for a password reset link.");
                 } catch (err) {
@@ -240,12 +287,70 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
             {mode === "signin" ? (
               <AuthHeading lead="Welcome" fade="back." lede="Sign in to access your dashboard, payouts, and challenges." />
             ) : (
-              <AuthHeading lead="Create your" fade="account." lede="Use your Google account to get started." />
+              <AuthHeading lead="Create your" fade="account." lede="Sign up with your email or Google account." />
             )}
             <AuthNotices error={error} success={success} />
 
-            {mode === "signup" ? (
-              <div className="space-y-5">
+            <form className="space-y-4" onSubmit={handleCredentials}>
+              {/* Email */}
+              <div>
+                <label htmlFor="email" className={authLabel}>
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-white/40" strokeWidth={2.2} />
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    disabled={loading}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@domain.com"
+                    className={cn(authField(!isEmailValid), "pr-4 pl-11")}
+                  />
+                </div>
+                {!isEmailValid && <p className="mt-1.5 text-[12.5px] text-red-300">Enter a valid email address.</p>}
+              </div>
+
+              {/* Password */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="pw" className="text-[13px] font-medium text-white/70">
+                    Password
+                  </label>
+                  {mode === "signin" && (
+                    <button type="button" onClick={() => selectMode("forgot")} disabled={loading} className={cn(linkButton, "text-[12.5px]")}>
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-white/40" strokeWidth={2.2} />
+                  <input
+                    id="pw"
+                    type={show ? "text" : "password"}
+                    value={pw}
+                    disabled={loading}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    onChange={(e) => setPw(e.target.value)}
+                    placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
+                    className={cn(authField(!isPwValid), "pr-12 pl-11")}
+                  />
+                  <button
+                    type="button"
+                    aria-label={show ? "Hide password" : "Show password"}
+                    onClick={() => setShow((s) => !s)}
+                    disabled={loading}
+                    className="absolute top-1/2 right-3 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white/45 transition-colors hover:text-white"
+                  >
+                    {show ? <EyeOff className="h-4 w-4" strokeWidth={2.2} /> : <Eye className="h-4 w-4" strokeWidth={2.2} />}
+                  </button>
+                </div>
+                {!isPwValid && <p className="mt-1.5 text-[12.5px] text-red-300">Password must be at least 8 characters.</p>}
+              </div>
+
+              {mode === "signup" && (
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
@@ -266,97 +371,27 @@ export function LoginForm({ initialMode, invited }: { initialMode: "signin" | "s
                     .
                   </span>
                 </label>
-                <button
-                  type="button"
-                  onClick={continueWithGoogle}
-                  disabled={loading}
-                  className="g-btn g-btn-lime w-full cursor-pointer disabled:opacity-60"
-                >
-                  <GoogleIcon /> {loading ? "Connecting to Google…" : "Continue with Google"}
-                </button>
-              </div>
-            ) : (
-              <>
-                <form className="space-y-4" onSubmit={handleSignIn}>
-                  {/* Email */}
-                  <div>
-                    <label htmlFor="email" className={authLabel}>
-                      Email address
-                    </label>
-                    <div className="relative">
-                      <Mail className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-white/40" strokeWidth={2.2} />
-                      <input
-                        id="email"
-                        type="email"
-                        autoComplete="email"
-                        disabled={loading}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@domain.com"
-                        className={cn(authField(!isEmailValid), "pr-4 pl-11")}
-                      />
-                    </div>
-                    {!isEmailValid && <p className="mt-1.5 text-[12.5px] text-red-300">Enter a valid email address.</p>}
-                  </div>
+              )}
+              <button type="submit" disabled={loading} className="g-btn g-btn-lime group mt-2 w-full cursor-pointer disabled:opacity-60">
+                {loading ? "Please wait..." : mode === "signup" ? "Create Account" : "Sign In"}
+                {!loading && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" strokeWidth={2.2} />}
+              </button>
+            </form>
 
-                  {/* Password */}
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <label htmlFor="pw" className="text-[13px] font-medium text-white/70">
-                        Password
-                      </label>
-                      <button type="button" onClick={() => selectMode("forgot")} disabled={loading} className={cn(linkButton, "text-[12.5px]")}>
-                        Forgot password?
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <Lock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-white/40" strokeWidth={2.2} />
-                      <input
-                        id="pw"
-                        type={show ? "text" : "password"}
-                        value={pw}
-                        disabled={loading}
-                        autoComplete="current-password"
-                        onChange={(e) => setPw(e.target.value)}
-                        placeholder="At least 8 characters"
-                        className={cn(authField(!isPwValid), "pr-12 pl-11")}
-                      />
-                      <button
-                        type="button"
-                        aria-label={show ? "Hide password" : "Show password"}
-                        onClick={() => setShow((s) => !s)}
-                        disabled={loading}
-                        className="absolute top-1/2 right-3 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white/45 transition-colors hover:text-white"
-                      >
-                        {show ? <EyeOff className="h-4 w-4" strokeWidth={2.2} /> : <Eye className="h-4 w-4" strokeWidth={2.2} />}
-                      </button>
-                    </div>
-                    {!isPwValid && <p className="mt-1.5 text-[12.5px] text-red-300">Password must be at least 8 characters.</p>}
-                  </div>
+            <div className="my-7 flex items-center gap-4">
+              <div className="h-px flex-1 bg-white/10" />
+              <span className="text-[11.5px] tracking-wider text-white/40 uppercase">or continue with</span>
+              <div className="h-px flex-1 bg-white/10" />
+            </div>
 
-                  <button type="submit" disabled={loading} className="g-btn g-btn-lime group mt-2 w-full cursor-pointer disabled:opacity-60">
-                    {loading ? "Please wait..." : "Sign In"}
-                    {!loading && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" strokeWidth={2.2} />}
-                  </button>
-                </form>
-
-                {/* Divider */}
-                <div className="my-7 flex items-center gap-4">
-                  <div className="h-px flex-1 bg-white/10" />
-                  <span className="text-[11.5px] tracking-wider text-white/40 uppercase">or continue with</span>
-                  <div className="h-px flex-1 bg-white/10" />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={continueWithGoogle}
-                  disabled={loading}
-                  className="g-btn g-btn-glass w-full cursor-pointer disabled:opacity-50"
-                >
-                  <GoogleIcon /> Continue with Google
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={continueWithGoogle}
+              disabled={loading}
+              className="g-btn g-btn-glass w-full cursor-pointer disabled:opacity-50"
+            >
+              <GoogleIcon /> Continue with Google
+            </button>
 
             <p className="mt-8 text-center text-[13px] text-white/50">
               {mode === "signin" ? (

@@ -3,6 +3,7 @@ import { V2DataProvider } from "@/components/v2/glass/data";
 
 export const metadata: Metadata = {
   title: "Reset password",
+  referrer: "no-referrer",
 };
 
 export const viewport: Viewport = {

@@ -1,4 +1,5 @@
 import { preload } from "react-dom";
+import { RecoveryRedirect } from "@/components/RecoveryRedirect";
 import { Hero } from "@/components/v2/glass/hero";
 import { Challenges } from "@/components/v2/glass/challenges";
 import { TwoWays } from "@/components/v2/glass/two-ways";
@@ -17,6 +18,7 @@ export default function HomePage() {
 
   return (
     <>
+      <RecoveryRedirect />
       <Hero />
       <Challenges />
       <TwoWays />
