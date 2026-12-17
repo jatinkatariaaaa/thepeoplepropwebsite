@@ -2,11 +2,14 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import Link from "@/components/IntentLink";
+import { useAdminRole } from "@/lib/admin-context";
+import { canView } from "../customers/model";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import { Clock, CircleCheck as CheckCircle, Circle as XCircle, DollarSign, Wallet, Eye, TriangleAlert as AlertTriangle, Search, TrendingUp, StickyNote, CreditCard, Building2, Banknote } from "lucide-react";
+import { Clock, StickyNote, CircleCheck as CheckCircle, Circle as XCircle, DollarSign, Wallet, Eye, TriangleAlert as AlertTriangle, Search, Building2, Banknote } from "lucide-react";
 import { toast } from "sonner";
 
 interface Payout {
@@ -36,9 +39,6 @@ interface Payout {
 
 interface AdminPayoutsClientProps {
   initialPayouts: Payout[];
-  statusCounts: Record<string, number>;
-  totalPendingAmount: number;
-  totalPaidAmount: number;
 }
 
 const statusConfig: Record<string, { label: string; className: string }> = {
@@ -47,10 +47,12 @@ const statusConfig: Record<string, { label: string; className: string }> = {
   rejected: { label: "Rejected", className: "bg-red-50 text-red-700 border-red-200" },
 };
 
-export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingAmount, totalPaidAmount }: AdminPayoutsClientProps) {
+export function AdminPayoutsClient({ initialPayouts }: AdminPayoutsClientProps) {
   const router = useRouter();
   const [payouts, setPayouts] = useState<Payout[]>(initialPayouts);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState(initialPayouts.some(p => p.status === "pending") ? "pending" : "all");
+  const [ledger, setLedger] = useState(false);
+  const { role } = useAdminRole();
   const [searchQuery, setSearchQuery] = useState("");
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
@@ -70,14 +72,29 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
         const email = (p.profiles?.email || "").toLowerCase();
         const addr = (p.crypto_address || "").toLowerCase();
         const details = (p.payment_details || "").toLowerCase();
-        return name.includes(s) || email.includes(s) || addr.includes(s) || details.includes(s);
+        return p.accounts?.label?.toLowerCase().includes(s) || p.account_id?.toLowerCase().includes(s) || name.includes(s) || email.includes(s) || addr.includes(s) || details.includes(s);
       }
       return true;
     });
   }, [payouts, statusFilter, searchQuery]);
 
   const highlighted = filteredPayouts.find(payout => payout.id === reviewId) ?? filteredPayouts[0];
-  const money = (amount: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format;
+  const accountMoney = (value?: number | null) => value != null && Number.isFinite(Number(value)) ? money(Number(value)) : "—";
+  const destination = (highlighted?.payment_details || highlighted?.crypto_address || "").trim();
+  const person = (p: Payout, detail = false) => {
+    const name = p.profiles?.display_name || p.profiles?.email || "Trader";
+    return (
+      <span className="ops-person">
+        <span className="ops-avatar">{name[0]?.toUpperCase()}</span>
+        <span className="min-w-0">
+          <strong className="block truncate" title={name}>{name}</strong>
+          <small className="block truncate">{detail ? p.profiles?.email :
+            [p.accounts?.label || p.account_id?.slice(0, 8), format(new Date(p.created_at), "MMM d, yyyy"), statusFilter === "all" && p.status].filter(Boolean).join(" · ")}</small>
+        </span>
+      </span>
+    );
+  };
 
   const handleAction = async () => {
     if (!selectedPayout || !actionType) return;
@@ -146,8 +163,8 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
       header: "Account",
       cell: ({ row }) => (
         <div>
-          <p className="font-mono text-xs text-[var(--ink-600)]">{row.original.accounts?.label || row.original.account_id.substring(0, 8)}</p>
-          <p className="text-xs text-[var(--ink-400)]">${Number(row.original.accounts?.balance || 0).toLocaleString()}</p>
+          <p className="font-mono text-xs text-[var(--ink-600)]">{row.original.accounts?.label || row.original.account_id?.substring(0, 8)}</p>
+          <p className="text-xs text-[var(--ink-400)]">{accountMoney(row.original.accounts?.balance)}</p>
         </div>
       ),
     },
@@ -263,85 +280,79 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { key: "pending", label: "Pending", count: statusCounts.pending, icon: Clock, color: "text-amber-600", bg: "bg-amber-50", amount: totalPendingAmount },
-          { key: "paid", label: "Paid", count: statusCounts.paid, icon: CheckCircle, color: "text-emerald-600", bg: "bg-emerald-50", amount: totalPaidAmount },
-          { key: "rejected", label: "Rejected", count: statusCounts.rejected, icon: XCircle, color: "text-red-600", bg: "bg-red-50", amount: 0 },
-          { key: "total", label: "Total Volume", count: payouts.length, icon: TrendingUp, color: "text-[var(--ink-700)]", bg: "bg-[var(--paper-2)]", amount: totalPaidAmount + totalPendingAmount },
-        ].map((stat) => {
-          const Icon = stat.icon;
-          const isActive = statusFilter === (stat.key === "total" ? "all" : stat.key);
-          return (
-            <button
-              key={stat.key}
-              onClick={() => setStatusFilter(isActive || stat.key === "total" ? "all" : stat.key)}
-              className={`p-4 rounded-2xl border transition-all text-left ${
-                isActive
-                  ? "border-[var(--ink-950)] bg-[var(--ink-950)] text-white shadow-md"
-                  : "border-[var(--border)] bg-white hover:border-[var(--ink-300)]"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <Icon className={`w-5 h-5 ${isActive ? "text-white" : stat.color}`} />
-                <span className={`text-2xl font-bold ${isActive ? "text-white" : "text-[var(--ink-950)]"}`}>
-                  {stat.count}
-                </span>
-              </div>
-              <p className={`text-xs font-medium ${isActive ? "text-white/70" : "text-[var(--ink-500)]"}`}>
-                {stat.label}
-              </p>
-              {stat.amount > 0 && (
-                <p className={`text-xs mt-1 ${isActive ? "text-white/50" : "text-[var(--ink-400)]"}`}>
-                  ${stat.amount.toLocaleString()}
-                </p>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-400)]" />
-          <input
-            type="text"
-            placeholder="Search by trader, email, or wallet..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 bg-white border border-[var(--border)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ink-950)]/10 focus:border-[var(--ink-950)] transition-all"
-          />
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="admin-payout-layout">
-        <section className="admin-data-panel">
-          <h2 className="mb-4 text-base font-semibold">Request queue</h2>
-          <AdminTable data={filteredPayouts} columns={columns} pageSize={15} />
+    <div className={ledger ? "space-y-4" : "admin-payout-layout"}>
+      <div className="min-w-0 space-y-4">
+        <section className="ops-panel ops-night">
+          <div className="min-w-0">
+            <span>{statusConfig[statusFilter]?.label || "All"} {statusFilter === "all" ? "requests" : "payouts"}</span>
+            <h2>{money(filteredPayouts.reduce((sum, p) => sum + Number(p.amount), 0))}</h2>
+            <small>{filteredPayouts.length} {filteredPayouts.length === 1 ? "request" : "requests"} · USD{searchQuery && " · Filtered"}</small>
+          </div>
+          <Wallet size={35} className="shrink-0" />
         </section>
-        {highlighted && (
-          <section className="admin-data-panel">
-            <h2 className="text-base font-semibold">Payout breakdown</h2>
-            <p className="mt-3 truncate text-sm text-[var(--ink-500)]">{highlighted.profiles?.display_name || highlighted.profiles?.email || "Trader"}</p>
-            <div className="my-4 rounded-xl bg-[var(--paper-2)] p-4">
-              <small className="text-[var(--ink-500)]">Requested payout</small>
-              <p className="text-2xl font-semibold">{money(Number(highlighted.amount))}</p>
+        <section className="ops-panel ops-queue">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="ops-tabs">
+              {["pending", "paid", "rejected", "all"].map(key => (
+                <button type="button" key={key} aria-pressed={statusFilter === key}
+                  onClick={() => { setReviewId(null); setStatusFilter(key); }}>
+                  {statusConfig[key]?.label || "All"}
+                </button>
+              ))}
             </div>
-            <dl className="space-y-3 text-sm">
-              <div className="flex justify-between gap-3"><dt>Gross profit</dt><dd>{money(Number(highlighted.profit))}</dd></div>
-              <div className="flex justify-between gap-3"><dt>Trader split</dt><dd>{highlighted.profit_split}%</dd></div>
-              {highlighted.stipend_amount ? <div className="flex justify-between gap-3"><dt>Stipend</dt><dd>{money(Number(highlighted.stipend_amount))}</dd></div> : null}
-              {highlighted.fee_refund_amount ? <div className="flex justify-between gap-3"><dt>Fee refund</dt><dd>{money(Number(highlighted.fee_refund_amount))}</dd></div> : null}
-              <div className="flex justify-between gap-3"><dt>Status</dt><dd>{statusConfig[highlighted.status]?.label || highlighted.status}</dd></div>
-            </dl>
-            <button type="button" className="admin-review-button" onClick={() => openViewModal(highlighted)}>Review request</button>
-          </section>
-        )}
+            <button type="button" className="text-xs font-semibold underline underline-offset-4" onClick={() => setLedger(!ledger)}>
+              {ledger ? "Review view" : "Full table"}
+            </button>
+          </div>
+          <label className="ops-search">
+            <Search size={16} />
+            <input type="search" aria-label="Search payouts" placeholder="Trader, account or payment details" value={searchQuery}
+              onChange={e => { setSearchQuery(e.target.value); setReviewId(null); }} />
+          </label>
+          {ledger ? (
+            <div data-lenis-prevent="" className="overflow-x-auto"><AdminTable data={filteredPayouts} columns={columns} searchable={false} /></div>
+          ) : (
+            <div key={statusFilter + ":" + searchQuery} className="ops-payout-list" data-lenis-prevent="">
+              {filteredPayouts.map(p => (
+                <button type="button" key={p.id} aria-pressed={p.id === highlighted?.id}
+                  onClick={() => {
+                    setReviewId(p.id);
+                    if (window.matchMedia("(max-width: 759px)").matches) openViewModal(p);
+                  }}>
+                  {person(p)}
+                  <b>{money(Number(p.amount))}</b>
+                </button>
+              ))}
+              {!filteredPayouts.length && <p className="py-8 text-center text-sm">No payout requests match these filters.</p>}
+            </div>
+          )}
+        </section>
       </div>
+      {!ledger && highlighted && (
+        <aside className="ops-panel ops-breakdown">
+          <header>
+            <h2 className="text-base font-semibold">Payout breakdown</h2>
+            <span className={`rounded-full border px-2 py-1 text-xs ${statusConfig[highlighted.status]?.className || ""}`}>
+              {statusConfig[highlighted.status]?.label || highlighted.status}
+            </span>
+          </header>
+          {person(highlighted, true)}
+          <section className="ops-receipt">
+            <small>{highlighted.status === "rejected" ? "Requested amount" : "Net payout"}</small>
+            <h3>{money(Number(highlighted.amount))}</h3>
+            <dl>
+              <div><dt>Gross profit</dt><dd>{money(Number(highlighted.profit))}</dd></div>
+              <div><dt>Trader split</dt><dd>{highlighted.profit_split}%</dd></div>
+              <div><dt>Stipend</dt><dd>{money(Number(highlighted.stipend_amount ?? 0))}</dd></div>
+              <div><dt>Fee refund</dt><dd>{money(Number(highlighted.fee_refund_amount ?? 0))}</dd></div>
+              <div><dt>Transfer</dt><dd className="capitalize">{highlighted.payment_method || "Crypto"}</dd></div>
+              <div><dt>Destination</dt><dd>{destination.length > 4 ? "•••• " + destination.slice(-4) : "—"}</dd></div>
+            </dl>
+          </section>
+          <button type="button" className="ops-primary w-full" onClick={() => openViewModal(highlighted)}>Review request →</button>
+          {canView(role) && highlighted.user_id && <Link className="block text-center text-sm font-medium" href={`/admin/customers/${highlighted.user_id}`}>Customer 360 ↗</Link>}
+        </aside>
+      )}
 
       {/* View Modal */}
       <AdminModal
@@ -351,7 +362,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
         size="lg"
       >
         {selectedPayout && (
-          <div className="space-y-5">
+          <div className="space-y-5 [overflow-wrap:anywhere]">
             {/* User */}
             <div className="flex items-start gap-4 p-4 bg-[var(--paper-2)] rounded-xl">
               <div className="w-10 h-10 rounded-full bg-[var(--ink-950)] flex items-center justify-center text-white font-bold">
@@ -364,10 +375,10 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
             </div>
 
             {/* Details Grid */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-2 sm:gap-4">
               <div className="p-3 bg-[var(--paper-2)] rounded-xl">
                 <p className="text-[10px] text-[var(--ink-400)] uppercase tracking-wider font-medium mb-1">Amount</p>
-                <p className="font-semibold text-[var(--ink-950)] text-lg">${Number(selectedPayout.amount).toLocaleString()}</p>
+                <p className="font-semibold text-[var(--ink-950)] text-lg">{money(Number(selectedPayout.amount))}</p>
               </div>
               <div className="p-3 bg-[var(--paper-2)] rounded-xl">
                 <p className="text-[10px] text-[var(--ink-400)] uppercase tracking-wider font-medium mb-1">Status</p>
@@ -379,7 +390,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
               </div>
               <div className="p-3 bg-[var(--paper-2)] rounded-xl">
                 <p className="text-[10px] text-[var(--ink-400)] uppercase tracking-wider font-medium mb-1">Profit</p>
-                <p className="font-semibold text-[var(--ink-950)]">${Number(selectedPayout.profit).toLocaleString()}</p>
+                <p className="font-semibold text-[var(--ink-950)]">{money(Number(selectedPayout.profit))}</p>
               </div>
               <div className="p-3 bg-[var(--paper-2)] rounded-xl">
                 <p className="text-[10px] text-[var(--ink-400)] uppercase tracking-wider font-medium mb-1">Profit Split</p>
@@ -435,18 +446,18 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
             {selectedPayout.accounts && (
               <div className="p-4 bg-[var(--paper-2)] rounded-xl">
                 <p className="text-[10px] text-[var(--ink-400)] uppercase tracking-wider font-medium mb-2">Trading Account</p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <p className="text-xs text-[var(--ink-500)]">Label</p>
                     <p className="font-semibold text-sm">{selectedPayout.accounts.label}</p>
                   </div>
                   <div>
                     <p className="text-xs text-[var(--ink-500)]">Balance</p>
-                    <p className="font-semibold text-sm">${Number(selectedPayout.accounts.balance).toLocaleString()}</p>
+                    <p className="font-semibold text-sm">{accountMoney(selectedPayout.accounts.balance)}</p>
                   </div>
                   <div>
                     <p className="text-xs text-[var(--ink-500)]">Equity</p>
-                    <p className="font-semibold text-sm">${Number(selectedPayout.accounts.equity).toLocaleString()}</p>
+                    <p className="font-semibold text-sm">{accountMoney(selectedPayout.accounts.equity)}</p>
                   </div>
                 </div>
               </div>
@@ -462,7 +473,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
 
             {/* Actions */}
             {selectedPayout.status === "pending" && (
-              <div className="flex gap-3 pt-2">
+              <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                 <button
                   onClick={() => { setIsViewModalOpen(false); openActionModal(selectedPayout, "approve"); }}
                   className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors"
@@ -486,7 +497,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
         isOpen={isActionModalOpen}
         onClose={() => { setIsActionModalOpen(false); setAdminNotes(""); }}
         title={actionType === "approve" ? "Approve Payout" : "Reject Payout"}
-        description={selectedPayout ? `${Number(selectedPayout.amount).toLocaleString()} via ${selectedPayout.payment_method || "crypto"}${selectedPayout.payment_details ? " — " + selectedPayout.payment_details.substring(0, 30) + "..." : selectedPayout.crypto_address ? " — " + selectedPayout.crypto_address.substring(0, 20) + "..." : ""}` : ""}
+        description={selectedPayout ? `${money(Number(selectedPayout.amount))} via ${selectedPayout.payment_method || "crypto"}${selectedPayout.payment_details ? " — " + selectedPayout.payment_details.substring(0, 30) + "..." : selectedPayout.crypto_address ? " — " + selectedPayout.crypto_address.substring(0, 20) + "..." : ""}` : ""}
       >
         {selectedPayout && (
           <div className="space-y-4">

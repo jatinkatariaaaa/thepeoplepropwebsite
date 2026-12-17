@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Search, Filter, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Plus, Search, ArrowUpRight, Wallet, LayoutGrid, List } from "lucide-react";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
@@ -26,6 +25,10 @@ import {
 
 type DialogKind = "reset" | "disable" | "enable" | "pass" | "breach" | "delete" | null;
 
+const phases: Record<string, string> = { all: "All", challenge: "Phase 1", verification: "Phase 2", phase_3: "Phase 3", funded: "Funded" };
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const pageSize = 12;
+
 export default function TradingAccountsPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +36,10 @@ export default function TradingAccountsPage() {
   const params = useSearchParams();
   const [search, setSearch] = useState(params.get("search") ?? "");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  const [phase, setPhase] = useState("all");
+  const [table, setTable] = useState(false);
+  const [page, setPage] = useState(1);
 
   // Modal / dialog state
   const [createOpen, setCreateOpen] = useState(false);
@@ -169,11 +176,11 @@ export default function TradingAccountsPage() {
   // ---- Filtering -----------------------------------------------------------
   const filteredAccounts = accounts.filter((acc) => {
     const matchesSearch =
-      acc.account_number?.toLowerCase().includes(search.toLowerCase()) ||
+      !search || String(acc.account_number ?? "").toLowerCase().includes(search.toLowerCase()) ||
       acc.profiles?.email?.toLowerCase().includes(search.toLowerCase()) ||
       acc.profiles?.display_name?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || acc.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    return matchesSearch && matchesStatus && (phase === 'all' || phase === acc.phase);
   });
 
   const confirmConfig: Record<
@@ -222,6 +229,24 @@ export default function TradingAccountsPage() {
       destructive: true,
     },
   };
+
+  const pages = Math.max(1, Math.ceil(filteredAccounts.length / pageSize));
+  const current = Math.min(page, pages);
+  const actions = (account: (typeof accounts)[number]) => (
+    <AccountActionsMenu
+      account={account}
+      handlers={{
+        onResetChallenge: () => openConfirm("reset", account),
+        onAssignChallenge: () => setAssignTarget(account),
+        onEnable: () => openConfirm("enable", account),
+        onDisable: () => openConfirm("disable", account),
+        onPass: () => openConfirm("pass", account),
+        onBreach: () => openConfirm("breach", account),
+        onChangeLeverage: () => setLeverageTarget(account),
+        onDelete: () => openConfirm("delete", account),
+      }}
+    />
+  );
 
   const columns: ColumnDef<any>[] = [
     {
@@ -307,55 +332,27 @@ export default function TradingAccountsPage() {
       id: "actions",
       header: "",
       cell: ({ row }) => (
-        <AccountActionsMenu
-          account={row.original}
-          handlers={{
-            onResetChallenge: () => openConfirm("reset", row.original),
-            onAssignChallenge: () => setAssignTarget(row.original),
-            onEnable: () => openConfirm("enable", row.original),
-            onDisable: () => openConfirm("disable", row.original),
-            onPass: () => openConfirm("pass", row.original),
-            onBreach: () => openConfirm("breach", row.original),
-            onChangeLeverage: () => setLeverageTarget(row.original),
-            onDelete: () => openConfirm("delete", row.original),
-          }}
-        />
+        actions(row.original)
       ),
     },
   ];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-display font-bold text-[var(--ink-950)]">Trading Accounts</h1>
-          <p className="text-[var(--ink-500)] text-[14px]">View and manage all active challenges and funded accounts.</p>
-        </div>
-        <Button className="shrink-0 gap-2" onClick={() => setCreateOpen(true)}>
-          <Plus className="w-4 h-4" /> Issue Account
-        </Button>
+    <div className="admin-accounts space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-bold">Trading accounts</h1>
+        <button className="ops-primary" onClick={() => setCreateOpen(true)}>
+          <Plus size={17} /> Issue account
+        </button>
       </div>
-
-      <div className="bg-white border border-[var(--border)] rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <div className="relative w-full sm:w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-400)]" />
-          <input 
-            type="text"
-            placeholder="Search by account #, email, or name..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 h-10 bg-[var(--paper-2)] border border-[var(--border)] rounded-xl text-[14px] focus:outline-none focus:border-[var(--ink-400)]"
-          />
-        </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-500)] shrink-0">
-            <Filter className="w-4 h-4" /> Status:
-          </div>
-          <select 
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 bg-[var(--paper-2)] border border-[var(--border)] rounded-xl px-3 text-[13px] focus:outline-none font-medium outline-none min-w-[120px]"
-          >
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="ops-search">
+          <Search size={17} />
+          <input type="search" placeholder="Account number or trader" aria-label="Search by account number, email or name"
+            value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        </label>
+        <select className="ops-status" aria-label="Filter by account status" value={statusFilter}
+          onChange={e => { setStatusFilter(e.target.value); setPage(1); }}>
             <option value="all">All Statuses</option>
             <option value="active">Active</option>
             <option value="breached">Breached</option>
@@ -363,11 +360,64 @@ export default function TradingAccountsPage() {
             <option value="suspended">Suspended</option>
             <option value="funded">Funded</option>
             <option value="deleted">Deleted</option>
-          </select>
+        </select>
+        <div className="ops-tabs ml-auto">
+          <button aria-label="Card view" title="Card view" aria-pressed={!table} onClick={() => setTable(false)}><LayoutGrid size={16} /></button>
+          <button aria-label="Table view" title="Table view" aria-pressed={table} onClick={() => setTable(true)}><List size={16} /></button>
         </div>
       </div>
-
-      <AdminTable data={filteredAccounts} columns={columns} loading={loading} searchable={false} />
+      <div className="ops-tabs">
+        {Object.entries(phases).map(([key, label]) => (
+          <button key={key} aria-pressed={phase === key} onClick={() => { setPhase(key); setPage(1); }}>{label}</button>
+        ))}
+      </div>
+      {table ? <AdminTable data={filteredAccounts} columns={columns} loading={loading} searchable={false} />
+        : loading || !filteredAccounts.length ? (
+          <p role="status" className="ops-panel text-center text-sm">{loading ? "Loading accounts…" : "No accounts match your filters."}</p>
+        ) : (
+          <>
+            <div className="ops-grid">
+              {filteredAccounts.slice((current - 1) * pageSize, current * pageSize).map(acc => {
+                const trader = acc.profiles?.display_name || acc.profiles?.email || "Trader";
+                const equity = Number(acc.equity);
+                const start = Number(acc.starting_balance);
+                const hasEquity = acc.equity != null && Number.isFinite(equity);
+                const delta = hasEquity && start > 0 ? Math.round((equity - start) * 100) / 100 : null;
+                return (
+                  <article key={acc.id} className="ops-panel ops-account">
+                    <header>
+                      <Link href={`/admin/trading/accounts/${acc.id}`} className="truncate font-semibold">
+                        {acc.account_number || acc.id.slice(0, 8)}
+                      </Link>
+                      <span className="ops-phase">{phases[acc.phase] || acc.phase}</span>
+                      {actions(acc)}
+                    </header>
+                    <div className="ops-equity"><span className="sr-only">Equity </span>{hasEquity ? usd.format(equity) : "—"}</div>
+                    <div className="ops-change">
+                      <small>{start > 0 ? usd.format(start).replace(".00", "") : "—"} · {acc.trading_rules?.name || "Custom"}</small>
+                      {delta !== null && <b title="Equity change since start" className={delta < 0 ? "ops-loss" : "ops-gain"}>
+                        {delta > 0 ? "+" : ""}{usd.format(delta)}
+                      </b>}
+                    </div>
+                    <footer>
+                      <span className="ops-avatar">{trader[0]?.toUpperCase()}</span>
+                      <div className="min-w-0 flex-1">
+                        <strong className="block truncate" title={acc.profiles?.email}>{trader}</strong>
+                        <small className="block truncate capitalize">{acc.tpp_platforms?.name || "Trading account"} · {acc.status}</small>
+                      </div>
+                      <ArrowUpRight size={18} />
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
+              <button className="ops-status" disabled={current <= 1} onClick={() => setPage(current - 1)}>Previous</button>
+              {current} / {pages} · {filteredAccounts.length} accounts
+              <button className="ops-status" disabled={current >= pages} onClick={() => setPage(current + 1)}>Next</button>
+            </div>
+          </>
+        )}
 
       {/* Modals */}
       <CreateAccountModal

@@ -8,7 +8,7 @@ import { ArrowLeft, BadgeCheck, CheckCircle2, Inbox, LifeBuoy, MessageSquarePlus
 import { Check, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Chip, Empty, PageTitle, Panel, PanelHead, SelectChevron, Spinner, btn, field, fieldLabel, selectField, type Tone } from "@/components/dashboard/glass";
+import { Chip, Empty, Panel, PanelHead, SelectChevron, Spinner, btn, field, fieldLabel, selectField, type Tone } from "@/components/dashboard/glass";
 import {
   DESK_VIEWS,
   MAX_MESSAGE,
@@ -52,7 +52,7 @@ function Receipt({ at, bubble = false }: { at?: string | null; bubble?: boolean 
     <span
       title={at ? "First viewed by the trader · " + new Date(at).toLocaleString() : "Sent · No confirmed view yet"}
       className={cn("inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium",
-        bubble ? (at ? "text-[#ceff50]" : "text-white/75") : (at ? "text-emerald-700" : "text-[var(--g-muted-ink)]"))}
+        bubble ? (at ? "text-[#215634]" : "text-[#475734]") : (at ? "text-emerald-700" : "text-[var(--g-muted-ink)]"))}
     >
       <Icon className="size-4" aria-hidden />
       {at ? (bubble ? "Read · " + stamp(at) : "Read") : "Sent"}
@@ -83,21 +83,39 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
   const listKey = `${view}|${search}`;
   const listLoading = listedFor !== listKey;
 
+  const listRequest = useRef(0);
+  const fetchingList = useRef(false);
   const loadList = useCallback(
     async (opts: { page?: number; quiet?: boolean } = {}) => {
       const p = opts.page ?? 1;
+      if (opts.quiet && fetchingList.current) return;
+      const request = ++listRequest.current;
+      fetchingList.current = true;
       try {
         const params = new URLSearchParams({ view, page: String(p) });
         if (search) params.set("q", search);
         const data = await api<{ tickets: DeskTicket[]; total: number; counts: Record<DeskView, number> }>(`/api/admin/tickets?${params}`);
-        setTickets((prev) => (p > 1 ? [...prev, ...data.tickets.filter((t) => !prev.some((x) => x.id === t.id))] : data.tickets));
+        if (request !== listRequest.current) return;
+        const keepPages = opts.quiet && p === 1 && data.tickets.length < data.total;
+        setTickets(prev => {
+          if (p > 1) return [...prev, ...data.tickets.filter(t => !prev.some(x => x.id === t.id))];
+          if (!keepPages || prev.length <= data.tickets.length) return data.tickets;
+          // Refresh the first page without unmounting the older tickets being read.
+          const ids = new Set(data.tickets.map(t => t.id));
+          const boundary = prev.findIndex(t => t.id === data.tickets.at(-1)?.id);
+          const tail = prev.slice(boundary < 0 ? data.tickets.length : boundary + 1);
+          return [...data.tickets, ...tail.filter(t => !ids.has(t.id))].slice(0, data.total);
+        });
         setTotal(data.total);
         setCounts(data.counts);
-        setPage(p);
+        if (!keepPages) setPage(p);
       } catch (e) {
         if (!opts.quiet) toast.error(e instanceof Error ? e.message : "Couldn't load tickets");
       } finally {
-        setListedFor(`${view}|${search}`);
+        if (request === listRequest.current) {
+          fetchingList.current = false;
+          setListedFor(`${view}|${search}`);
+        }
       }
     },
     [view, search],
@@ -180,21 +198,18 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
 
   return (
     <div className="mx-auto max-w-[1400px]">
-      <PageTitle
-        lead="Support"
-        fade="desk"
-        lede="Tickets traders open from their dashboard. Your reply appears on their Support page and in their notifications straight away."
-      >
-        <button type="button" onClick={() => { setComposing(true); setSelected(null); showInUrl(null); }} className={cn(btn.ink, btn.sm)}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-bold">Support desk</h1>
+        <button type="button" onClick={() => { setComposing(true); setSelected(null); showInUrl(null); }} className="ops-primary">
           <MessageSquarePlus className="h-4 w-4" /> Message a trader
         </button>
-      </PageTitle>
+      </div>
 
-      <div className="grid gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="ops-desk">
         {/* inbox */}
-        <Panel className={cn("flex min-h-[560px] flex-col self-start overflow-hidden xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)]", !showList && "hidden xl:flex")}>
-          <div className="space-y-3 border-b border-black/[0.06] p-4">
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+        <Panel className={cn("ops-inbox ops-pane flex flex-col self-start overflow-hidden", !showList && "hidden lg:flex")}>
+          <div className="shrink-0 space-y-3 border-b border-[var(--ws-line)] p-3">
+            <div className="ops-views flex flex-wrap gap-1.5">
               {DESK_VIEWS.map((d) => (
                 <button
                   key={d.key}
@@ -203,8 +218,8 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
                   aria-pressed={view === d.key}
                   onClick={() => setView(d.key)}
                   className={cn(
-                    "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold ring-1 transition-colors",
-                    view === d.key ? "bg-[var(--g-ink)] text-white ring-transparent" : "bg-white/60 text-[var(--g-muted-ink)] ring-black/10 hover:text-[var(--g-ink)]",
+                    "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-xs font-semibold ring-1 transition-colors",
+                    view === d.key ? "bg-[var(--g-ink)] text-white ring-transparent" : "bg-[var(--admin-subtle)] text-[var(--g-muted-ink)] ring-black/10 hover:text-[var(--g-ink)]",
                   )}
                 >
                   {d.label}
@@ -222,7 +237,7 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
             </label>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-1.5 [scrollbar-width:thin]">
+          <div aria-label="Ticket list" role="region" tabIndex={0} data-lenis-prevent="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]">
             {listLoading ? (
               <div className="flex justify-center py-16">
                 <Spinner />
@@ -238,7 +253,7 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
                     <button
                       type="button"
                       onClick={() => open(t.id)}
-                      className={cn("relative w-full cursor-pointer rounded-[16px] px-3.5 py-3 text-left transition-colors", selected === t.id ? "bg-black/[0.06]" : "hover:bg-black/[0.03]")}
+                      className={cn("relative w-full cursor-pointer rounded-[16px] px-3.5 py-3 text-left transition-colors", selected === t.id ? "ops-selected" : "hover:bg-black/[0.03]")}
                     >
                       <span className="flex items-center gap-2">
                         {t.admin_unread ? <span aria-label="New message" className="h-2 w-2 shrink-0 rounded-full bg-[var(--g-emerald)]" /> : null}
@@ -271,7 +286,7 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
         </Panel>
 
         {/* conversation */}
-        <div className={cn(showList && "hidden xl:block")}>
+        <div className={cn("min-w-0", showList && "hidden lg:block")}>
           {composing ? (
             <Compose
               onCancel={() => setComposing(false)}
@@ -285,12 +300,12 @@ export function SupportDesk({ initialId = null }: { initialId?: string | null })
             shownDetail ? (
               <Thread key={shownDetail.ticket.id} detail={shownDetail} onBack={close} onUpdate={update} onSent={sent} />
             ) : (
-              <Panel className="flex min-h-[560px] items-center justify-center">
+              <Panel className="flex ops-pane items-center justify-center">
                 <Spinner />
               </Panel>
             )
           ) : (
-            <Panel className="min-h-[560px]">
+            <Panel className="ops-pane">
               <Empty icon={LifeBuoy} title="Pick a ticket" action={<button type="button" onClick={() => setComposing(true)} className={cn(btn.light, btn.sm)}>Message a trader</button>}>
                 Choose a conversation on the left. Tickets waiting on a reply are listed first, oldest at the top.
               </Empty>
@@ -317,10 +332,11 @@ function Thread({
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState<null | "send" | "resolve">(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
   const lastId = messages[messages.length - 1]?.id;
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    if (followLatest.current) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [ticket.id, lastId]);
 
   // the thread is keyed by ticket, so a draft never carries over to another ticket
@@ -335,6 +351,7 @@ function Thread({
         method: "POST",
         body: JSON.stringify(resolve ? { message: text, status: "resolved" } : { message: text }),
       });
+      followLatest.current = true;
       setReply("");
       onSent(data);
       toast.success(resolve ? "Reply sent and ticket resolved" : "Reply sent");
@@ -348,10 +365,10 @@ function Thread({
   const done = ticket.status === "resolved" || ticket.status === "closed";
 
   return (
-    <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_280px]">
-      <Panel className="flex h-[calc(100vh-12rem)] min-h-[560px] flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-black/[0.06] px-4 py-3.5 sm:px-5">
-          <button type="button" aria-label="Back to tickets" onClick={onBack} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-black/[0.05] text-[var(--g-ink)] xl:hidden">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <Panel className="ops-thread flex ops-pane flex-col overflow-hidden">
+        <div className="ops-thread-header flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--ws-line)] px-3 py-3 sm:px-5">
+          <button type="button" aria-label="Back to tickets" onClick={onBack} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-black/[0.05] text-[var(--g-ink)] lg:hidden">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0 flex-1">
@@ -361,7 +378,7 @@ function Thread({
               {user?.email || ticket.user_email} · #{ticket.id.slice(0, 8)} · opened {stamp(ticket.created_at)}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="ops-controls flex flex-wrap items-center gap-2">
             <span className="relative">
               <select
                 aria-label="Priority"
@@ -395,15 +412,18 @@ function Thread({
           </div>
         </div>
 
-        <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6 [scrollbar-width:thin]">
+        <div ref={scroller} data-lenis-prevent="" tabIndex={0} role="region" aria-label="Conversation" onScroll={e => {
+          const el = e.currentTarget;
+          followLatest.current = el.scrollHeight - el.clientHeight - el.scrollTop < 48;
+        }} className="min-h-0 overscroll-contain flex-1 space-y-3 overflow-y-auto px-4 py-5 sm:px-6 [scrollbar-width:thin]">
           {messages.length === 0 ? <p className="py-10 text-center text-[13px] text-[var(--g-muted-ink)]">No messages yet. Write the first one below.</p> : null}
           {messages.map((m) => {
             const team = m.sender_role === "admin";
             return (
               <div key={m.id} className={cn("flex", team ? "justify-end" : "justify-start")}>
-                <div className={cn("max-w-[82%] rounded-[20px] px-4 py-3", team ? "rounded-br-[6px] bg-[var(--g-ink)] text-white" : "rounded-bl-[6px] bg-white text-[var(--g-ink)] ring-1 ring-black/[0.07]")}>
+                <div className={cn("max-w-[82%] rounded-[20px] px-4 py-3", team ? "rounded-br-[6px] bg-[var(--admin-lime)] text-[var(--admin-lime-ink)]" : "rounded-bl-[6px] bg-[var(--admin-subtle)] text-[var(--g-ink)] ring-1 ring-black/[0.07]")}>
                   <p className="text-[14px] leading-relaxed break-words whitespace-pre-wrap">{m.message}</p>
-                  <p className={cn("mt-1.5 text-[11px]", team ? "text-white/50" : "text-[var(--g-muted-ink)]")}>
+                  <p className={cn("mt-1.5 text-[11px]", team ? "text-[#475734]" : "text-[var(--g-muted-ink)]")}>
                     {team ? `${m.sender_name ? `${m.sender_name} · ` : ""}TPP Support` : user?.name || "Trader"} · {stamp(m.created_at)}
                   </p>
                   {team && <div className="mt-1 flex justify-end"><Receipt at={m.trader_read_at} bubble /></div>}
@@ -413,22 +433,22 @@ function Thread({
           })}
         </div>
 
-        <form onSubmit={(e) => void send(false, e)} className="border-t border-black/[0.06] p-3 sm:p-4">
+        <form onSubmit={(e) => void send(false, e)} className="ops-reply shrink-0 border-t border-[var(--ws-line)] p-3">
           {ticket.status === "closed" ? <p className="mb-2 text-[12.5px] text-[var(--g-muted-ink)]">This ticket is closed. Replying reopens it for the trader.</p> : null}
-          <textarea
+          <textarea data-lenis-prevent=""
             value={reply}
             onChange={(e) => setReply(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send(false);
             }}
-            rows={3}
+            rows={2}
             maxLength={MAX_MESSAGE}
             placeholder={`Reply to ${user?.name?.split(" ")[0] || "the trader"}…`}
             aria-label="Reply"
-            className={cn(field(), "h-auto! resize-y py-3 leading-relaxed")}
+            className={cn(field(), "h-auto! max-h-24 resize-none py-2 leading-relaxed")}
           />
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11.5px] text-[var(--g-muted-ink)]">Ctrl + Enter to send · the trader is notified</span>
+            <span className="hidden text-[11.5px] text-[var(--g-muted-ink)] xl:inline">Ctrl + Enter to send · the trader is notified</span>
             <div className="flex gap-2">
               {!done ? (
                 <button type="button" disabled={!reply.trim() || Boolean(sending)} onClick={() => void send(true)} className={cn(btn.light, btn.sm)}>
@@ -446,7 +466,7 @@ function Thread({
       </Panel>
 
       {user ? (
-        <div className="grid content-start gap-4 self-start">
+        <div className="grid min-w-0 content-start gap-4 self-start xl:grid-cols-2">
           {activations.length ? <ActivationCard ticketId={ticket.id} activations={activations} onSent={onSent} /> : null}
           <TraderCard user={user} />
         </div>

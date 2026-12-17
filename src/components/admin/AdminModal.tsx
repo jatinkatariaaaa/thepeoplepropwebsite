@@ -66,7 +66,7 @@ export function AdminModal({
               className={`w-full ${sizeClasses[size]} bg-white rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden flex flex-col max-h-[90vh] pointer-events-auto`}
             >
               <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--paper-2)]">
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <h2 className="text-lg font-bold text-[var(--ink-950)]">{title}</h2>
                   {description && (
                     <p className="text-sm text-[var(--ink-500)] mt-0.5">{description}</p>
@@ -74,12 +74,13 @@ export function AdminModal({
                 </div>
                 <button
                   onClick={onClose}
+                  aria-label="Close dialog"
                   className="p-2 -mr-2 text-[var(--ink-400)] hover:text-[var(--ink-950)] hover:bg-[var(--border)] rounded-lg transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="p-6 overflow-y-auto">
+              <div data-lenis-prevent="" className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
                 {children}
               </div>
             </motion.div>
