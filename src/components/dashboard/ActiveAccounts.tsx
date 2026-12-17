@@ -61,15 +61,15 @@ function Waves() {
     >
       <defs>
         <linearGradient id="silk" x1="10%" y1="50%" x2="100%" y2="26%">
-          <stop stopColor="#67cdda" stopOpacity="0" />
-          <stop offset=".48" stopColor="#6edacc" stopOpacity=".35" />
-          <stop offset=".78" stopColor="#beffb5" stopOpacity=".85" />
+          <stop stopColor="#d8eca9" stopOpacity="0" />
+          <stop offset=".48" stopColor="#c8dd95" stopOpacity=".35" />
+          <stop offset=".78" stopColor="#dafa99" stopOpacity=".85" />
           <stop offset="1" stopColor="#f4ffdb" />
         </linearGradient>
         <linearGradient id="fold" x2="0" y2="1">
           <stop stopColor="#dfffaa" stopOpacity=".8" />
-          <stop offset=".62" stopColor="#60ecbf" stopOpacity=".16" />
-          <stop offset="1" stopColor="#8c9fff" stopOpacity=".02" />
+          <stop offset=".62" stopColor="#c0dd84" stopOpacity=".16" />
+          <stop offset="1" stopColor="#eee" stopOpacity=".02" />
         </linearGradient>
       </defs>
       <path
