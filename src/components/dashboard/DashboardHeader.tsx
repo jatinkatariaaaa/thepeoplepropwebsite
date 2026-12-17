@@ -102,7 +102,7 @@ export function DashboardHeader() {
         setDisplayName(firstName);
         const names = profile?.display_name?.trim().split(/\s+/) ?? [];
         const lastName = profile?.last_name?.trim() || (names.length > 1 ? names.at(-1) : "");
-        setInitials((Array.from(firstName.trim())[0] || "T") + (Array.from(lastName || "")[0] || ""));
+        setInitials((Array.from(String(firstName).trim())[0] || "T") + (Array.from(String(lastName || ""))[0] || ""));
 
         const { data: rows } = await supabase
           .from("user_notifications")
