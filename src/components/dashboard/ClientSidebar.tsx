@@ -135,6 +135,7 @@ export function ClientSidebar({ hasPartnerDesk = false, isAdmin = false }: { has
 
       {/* Navigation */}
       <aside
+        data-lenis-prevent=""
         className={cn(
           "fixed inset-y-0 left-0 z-50 w-[240px] transition-transform duration-500 [transition-timing-function:var(--g-out)] lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full"
@@ -179,7 +180,7 @@ export function ClientSidebar({ hasPartnerDesk = false, isAdmin = false }: { has
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto px-3 pb-3 [scrollbar-width:thin]">
+          <nav aria-label="Trader menu" tabIndex={0} className="flex-1 overflow-y-auto px-3 pb-3 [scrollbar-width:thin]">
             {navGroups.map((group) => (
               <div key={group.title}>
                 <p className="px-3 pt-4 pb-1.5 text-[11px] font-medium tracking-[0.14em] text-black/35 uppercase">{group.title}</p>

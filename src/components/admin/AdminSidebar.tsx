@@ -243,6 +243,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
 
       {/* Sidebar Content — dark floating panel */}
       <aside
+        data-lenis-prevent=""
         className={cn(
           "fixed z-50 flex flex-col bg-[var(--ws-surface)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07),0_30px_60px_-30px_rgba(0,0,0,0.6)] transform transition-transform duration-300 ease-in-out",
           "desk-rail inset-y-0 left-0 w-[240px] lg:translate-x-0",
@@ -278,7 +279,7 @@ export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 pb-5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
+        <nav aria-label="Admin menu" tabIndex={0} className="flex-1 px-3 pb-5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
           {visibleSections.map((section, sIdx) => (
             <div key={section.title}>
               {/* Section header */}
