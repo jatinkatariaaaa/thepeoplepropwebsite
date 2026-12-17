@@ -95,16 +95,16 @@ export function AdminAreaChart({
             </linearGradient>
           )}
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, var(--border, #e5e5e5))" vertical={false} />
         <XAxis
           minTickGap={22}
           dataKey={xKey}
-          tick={{ fontSize: 12, fill: BRAND_COLORS.muted }}
+          tick={{ fontSize: 12, fill: "var(--chart-axis, var(--ink-400, #6c6a68))" }}
           axisLine={false}
           tickLine={false}
         />
         <YAxis
-          tick={{ fontSize: 12, fill: BRAND_COLORS.muted }}
+          tick={{ fontSize: 12, fill: "var(--chart-axis, var(--ink-400, #6c6a68))" }}
           axisLine={false}
           tickLine={false}
           width={50}
@@ -137,12 +137,12 @@ export function AdminBarChart({
         <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
         <XAxis
           dataKey={xKey}
-          tick={{ fontSize: 12, fill: BRAND_COLORS.muted }}
+          tick={{ fontSize: 12, fill: "var(--chart-axis, var(--ink-400, #6c6a68))" }}
           axisLine={false}
           tickLine={false}
         />
         <YAxis
-          tick={{ fontSize: 12, fill: BRAND_COLORS.muted }}
+          tick={{ fontSize: 12, fill: "var(--chart-axis, var(--ink-400, #6c6a68))" }}
           axisLine={false}
           tickLine={false}
           width={50}

@@ -1,8 +1,3 @@
-"use client";
-
-import Link from "@/components/IntentLink";
-import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   BookOpen,
   LayoutDashboard,
@@ -11,10 +6,7 @@ import {
   Target,
   CreditCard,
   Network,
-  Menu,
-  X,
   DollarSign,
-  ArrowUpRight,
   Settings,
   Ticket,
   Boxes,
@@ -41,53 +33,44 @@ import {
   Trophy,
   type LucideIcon,
   FileBadge,
+  ReceiptText,
+  Cable,
 } from "lucide-react";
-import { useState, useMemo } from "react";
-import { cn } from "@/lib/utils";
 import type { AdminRole } from "@/lib/admin-context";
 
-/* ------------------------------------------------------------------ */
-/*  Nav item + section types                                          */
-/* ------------------------------------------------------------------ */
-
-interface NavItem {
-  icon: LucideIcon;
-  label: string;
-  href: string;
-}
-
-interface NavSection {
-  title: string;
-  items: NavItem[];
-}
-
-/* ------------------------------------------------------------------ */
-/*  Full nav tree                                                     */
-/* ------------------------------------------------------------------ */
-
-const sections: NavSection[] = [
+const sections = [
   {
-    title: "MAIN",
+    title: "Workspace",
     items: [
       { icon: LayoutDashboard, label: "Overview", href: "/admin" },
-      { icon: Users, label: "Users", href: "/admin/users" },
       { icon: ContactRound, label: "Customer 360", href: "/admin/customers" },
+      { icon: Users, label: "Users", href: "/admin/users" },
+      { icon: MessageSquare, label: "Support Tickets", href: "/admin/tickets" },
+      { icon: Bell, label: "Notifications", href: "/admin/notifications" },
+    ],
+  },
+  {
+    title: "Finance",
+    items: [
       { icon: CreditCard, label: "Purchases", href: "/admin/purchases" },
+      { icon: ReceiptText, label: "Orders", href: "/admin/orders" },
+      { icon: Landmark, label: "Payments", href: "/admin/payments" },
       { icon: DollarSign, label: "Payouts", href: "/admin/payouts" },
-      { icon: FileBadge, label: "Certificates", href: "/admin/certificates" },
       { icon: Coins, label: "Stipends & Rewards", href: "/admin/rewards" },
       { icon: Network, label: "Affiliates", href: "/admin/affiliates" },
+      { icon: Cable, label: "Payment Gateways", href: "/admin/payment-gateways" },
     ],
   },
   {
-    title: "COMPLIANCE",
+    title: "Compliance",
     items: [
       { icon: ShieldCheck, label: "KYC", href: "/admin/kyc" },
-      { icon: Landmark, label: "Payments", href: "/admin/payments" },
+      { icon: ShieldAlert, label: "Fraud Detection", href: "/admin/fraud" },
+      { icon: Trophy, label: "Contest Referrals", href: "/admin/contest" },
     ],
   },
   {
-    title: "TRADING OPS",
+    title: "Trading",
     items: [
       { icon: Activity, label: "Risk Dashboard", href: "/admin/trading/dashboard" },
       { icon: Wallet, label: "Trading Accounts", href: "/admin/trading/accounts" },
@@ -97,253 +80,50 @@ const sections: NavSection[] = [
     ],
   },
   {
-    title: "PRODUCTS",
+    title: "Growth",
     items: [
       { icon: Target, label: "Challenges", href: "/admin/challenges" },
       { icon: Ticket, label: "Coupons", href: "/admin/coupons" },
-      { icon: Trophy, label: "Contest Referrals", href: "/admin/contest" },
+      { icon: FileBadge, label: "Certificates", href: "/admin/certificates" },
+      { icon: Megaphone, label: "Broadcasts", href: "/admin/broadcasts" },
+      { icon: TrendingUp, label: "Reports", href: "/admin/reports" },
     ],
   },
   {
-    title: "CONTENT",
+    title: "Content",
     items: [
-      { icon: Megaphone, label: "Broadcasts", href: "/admin/broadcasts" },
-      { icon: MessageSquare, label: "Support Tickets", href: "/admin/tickets" },
-      { icon: Sparkles, label: "Assistant Log", href: "/admin/assistant" },
-      { icon: HelpCircle, label: "FAQs", href: "/admin/faqs" },
       { icon: FileText, label: "CMS", href: "/admin/cms" },
       { icon: BarChart3, label: "Stats", href: "/admin/stats" },
-    ],
-  },
-  {
-    title: "SECURITY",
-    items: [
-      { icon: ShieldAlert, label: "Fraud Detection", href: "/admin/fraud" },
-      { icon: Bell, label: "Notifications", href: "/admin/notifications" },
-    ],
-  },
-  {
-    title: "SYSTEM",
-    items: [
-      { icon: BookOpen, label: "Master Guide", href: "/admin/master-guide" },
+      { icon: HelpCircle, label: "FAQs", href: "/admin/faqs" },
+      { icon: Sparkles, label: "Assistant Log", href: "/admin/assistant" },
       { icon: Files, label: "Page Directory", href: "/admin/page-directory" },
+      { icon: BookOpen, label: "Master Guide", href: "/admin/master-guide" },
+    ],
+  },
+  {
+    title: "System",
+    items: [
       { icon: HeartPulse, label: "Infrastructure Health", href: "/admin/infrastructure-health" },
       { icon: Shield, label: "Roles & Permissions", href: "/admin/roles" },
       { icon: Users, label: "Staff Access", href: "/admin/staff-access" },
-      { icon: TrendingUp, label: "Reports", href: "/admin/reports" },
       { icon: Activity, label: "API Logs", href: "/admin/api-logs" },
-      { icon: Settings, label: "Settings", href: "/admin/settings" },
       { icon: ScrollText, label: "Audit Logs", href: "/admin/audit" },
+      { icon: Settings, label: "Settings", href: "/admin/settings" },
     ],
   },
 ];
 
-/* ------------------------------------------------------------------ */
-/*  Role-based visibility                                             */
-/* ------------------------------------------------------------------ */
+const roleRoutes: Record<Exclude<AdminRole, "super_admin">, string[]> = {
+  finance: ["", "users", "customers", "purchases", "payouts", "certificates", "rewards", "affiliates", "reports"],
+  support: ["", "users", "customers", "tickets", "trading/accounts"],
+  marketing: ["", "broadcasts", "tickets", "assistant", "faqs", "cms", "stats", "coupons", "challenges"],
+};
 
-function filterSections(
-  allSections: NavSection[],
-  role: AdminRole
-): NavSection[] {
-  if (role === "super_admin") return allSections;
-
-  // Build a set of allowed hrefs per role
-  const allowed = new Set<string>(["/admin/master-guide"]);
-
-  switch (role) {
-    case "finance":
-      // Entire MAIN section
-      allSections
-        .find((s) => s.title === "MAIN")
-        ?.items.forEach((i) => allowed.add(i.href));
-      // + Reports
-      allowed.add("/admin/reports");
-      break;
-
-    case "support":
-      // Users + Support Tickets + Trading Accounts
-      allowed.add("/admin");
-      allowed.add("/admin/users");
-      allowed.add("/admin/customers");
-      allowed.add("/admin/tickets");
-      allowed.add("/admin/trading/accounts");
-      break;
-
-    case "marketing":
-      // Entire CONTENT section
-      allSections
-        .find((s) => s.title === "CONTENT")
-        ?.items.forEach((i) => allowed.add(i.href));
-      // + Coupons + Challenges + Stats
-      allowed.add("/admin");
-      allowed.add("/admin/coupons");
-      allowed.add("/admin/challenges");
-      allowed.add("/admin/stats");
-      break;
-  }
-
-  return allSections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => allowed.has(item.href)),
-    }))
-    .filter((section) => section.items.length > 0);
+export function getAdminNavigation(role: AdminRole) {
+  if (role === "super_admin") return sections;
+  const allowed = new Set(["master-guide", ...(roleRoutes[role] ?? [])].map(slug => "/admin" + (slug ? "/" + slug : "")));
+  return sections.map(section => ({ ...section, items: section.items.filter(item => allowed.has(item.href)) })).filter(section => section.items.length);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                         */
-/* ------------------------------------------------------------------ */
-
-interface AdminSidebarProps {
-  role?: AdminRole;
-}
-
-export function AdminSidebar({ role = "super_admin" }: AdminSidebarProps) {
-  const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
-
-  const visibleSections = useMemo(
-    () => filterSections(sections, role),
-    [role]
-  );
-
-  return (
-    <>
-      {/* Mobile Toggle */}
-      <div className="lg:hidden fixed top-0 left-0 w-full h-16 bg-white border-b border-[var(--ws-line)] z-40 flex items-center justify-between px-4">
-        <div className="flex items-center gap-2.5">
-          <img
-            src="/images/logo.webp"
-            alt="The People Prop Logo"
-            width={32}
-            height={32}
-            className="h-8 w-8 shrink-0 rounded-lg object-contain"
-          />
-          <span className="text-[15px] font-bold text-[var(--ws-ink)] tracking-tight">
-            Admin
-          </span>
-        </div>
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          aria-label={isOpen ? "Close menu" : "Open menu"}
-          className="p-2 text-[var(--ws-soft)] hover:text-[var(--ws-ink)]"
-        >
-          {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
-      </div>
-
-      {/* Overlay for mobile */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      {/* Sidebar Content — dark floating panel */}
-      <aside
-        data-lenis-prevent=""
-        className={cn(
-          "fixed z-50 flex flex-col bg-[var(--ws-surface)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07),0_30px_60px_-30px_rgba(0,0,0,0.6)] transform transition-transform duration-300 ease-in-out",
-          "desk-rail inset-y-0 left-0 w-[240px] lg:translate-x-0",
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        {/* Logo Section */}
-        <div className="px-5 pt-7 pb-5">
-          <div className="flex items-center gap-3">
-            <img
-              src="/images/logo.webp"
-              alt="The People Prop Logo"
-              width={40}
-              height={40}
-              className="h-10 w-10 shrink-0 rounded-xl object-contain"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold text-white tracking-tight leading-tight">
-                The People Prop
-              </p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/40">
-                Admin Panel
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/dashboard"
-            className="mt-4 flex w-fit items-center gap-1.5 rounded-full border border-[var(--ws-line)] bg-white/5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/60 transition-colors hover:bg-[#cbfb45] hover:text-[#0e1110] hover:border-transparent"
-          >
-            User Dashboard <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {/* Navigation */}
-        <nav aria-label="Admin menu" tabIndex={0} className="flex-1 px-3 pb-5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
-          {visibleSections.map((section, sIdx) => (
-            <div key={section.title}>
-              {/* Section header */}
-              <p
-                className={cn(
-                  "text-[10px] font-bold uppercase tracking-[0.14em] text-white/30 px-3 mb-1.5",
-                  sIdx === 0 ? "mt-1" : "mt-5"
-                )}
-              >
-                {section.title}
-              </p>
-
-              {/* Section items */}
-              <div className="space-y-0.5">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    item.href === "/admin"
-                      ? pathname === "/admin"
-                      : pathname.startsWith(item.href);
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setIsOpen(false)}
-                      aria-current={isActive ? "page" : undefined} className="relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all group"
-                    >
-                      {isActive && (
-                        <motion.div
-                          layoutId="admin-sidebar-active"
-                          className="absolute inset-0 bg-[#cbfb45] rounded-xl"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                        />
-                      )}
-
-                      <Icon
-                        className={cn(
-                          "w-[17px] h-[17px] relative z-10 transition-colors",
-                          isActive
-                            ? "text-[#0c0c0c]"
-                            : "text-white/40 group-hover:text-white"
-                        )}
-                      />
-                      <span
-                        className={cn(
-                          "text-[13.5px] font-semibold relative z-10 transition-colors",
-                          isActive
-                            ? "text-[#0c0c0c]"
-                            : "text-white/60 group-hover:text-white"
-                        )}
-                      >
-                        {item.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-      </aside>
-    </>
-  );
+export function isAdminSectionActive(pathname: string, href: string) {
+  return href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
 }

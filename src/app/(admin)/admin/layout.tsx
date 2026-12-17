@@ -1,14 +1,12 @@
 import "@/app/workspace.css";
-import { AdminSidebar } from "@/components/admin/AdminSidebar";
-import { AdminHeader } from "@/components/admin/AdminHeader";
+import "./admin-workspace.css";
+import { AdminWorkspace } from "@/components/admin/AdminWorkspace";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAdminRole } from "@/lib/admin-auth";
 import { Toaster } from "sonner";
-import { cn } from "@/lib/utils";
-import styles from "../../(dashboard)/dashboard.module.css";
 import {
   AdminRoleProvider,
   type AdminRole,
@@ -50,19 +48,11 @@ export default async function AdminLayout({
   }
 
   return (
-    // Same glass system and pearl canvas as the trader dashboard. The --ink-* variables the admin
-    // pages were written with are remapped in globals.css (.admin-scope) to the glass palette.
-    <div className={cn("workspace v2-scope admin-scope relative isolate min-h-screen overflow-x-clip antialiased", styles.light)}>
-      <AdminRoleProvider role={role}>
-        <AdminSidebar role={role} />
-        <div className="lg:pl-[240px] flex flex-col min-h-screen">
-          <AdminHeader />
-          <main className="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6">
-            {children}
-          </main>
-        </div>
-      </AdminRoleProvider>
-      <Toaster position="bottom-right" />
-    </div>
+    <AdminRoleProvider role={role}>
+      <AdminWorkspace role={role}>
+        {children}
+        <Toaster position="bottom-right" />
+      </AdminWorkspace>
+    </AdminRoleProvider>
   );
 }

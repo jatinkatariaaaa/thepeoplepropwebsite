@@ -12,6 +12,7 @@ import {
   MessageSquare,
   ShieldCheck,
   ChevronRight,
+  Activity,
 } from "lucide-react";
 import Link from "@/components/IntentLink";
 import dynamic from "next/dynamic";
@@ -69,7 +70,7 @@ interface ChartPoint {
   orders: number;
 }
 
-type Range = "week" | "month";
+type Range = 7 | 14 | 30;
 
 export default function AdminDashboardClient() {
   const [chart, setChart] = useState<"revenue" | "orders">("revenue");
@@ -77,7 +78,7 @@ export default function AdminDashboardClient() {
   const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
   const [recentUsers, setRecentUsers] = useState<RecentUser[]>([]);
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
-  const [range, setRange] = useState<Range>("month");
+  const [range, setRange] = useState<Range>(30);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -124,7 +125,7 @@ export default function AdminDashboardClient() {
   }, []);
 
   const visibleChart = useMemo(
-    () => (range === "week" ? chartData.slice(-7) : chartData),
+    () => chartData.slice(-range),
     [chartData, range],
   );
 
@@ -166,24 +167,28 @@ export default function AdminDashboardClient() {
       value: usd(stats.totalRevenue),
       detail: usd(stats.revenueToday) + " today",
       icon: DollarSign,
+      href: "/admin/reports",
     },
     {
       label: "Total users",
       value: stats.totalUsers.toLocaleString(),
       detail: "+" + stats.newUsersToday + " today",
       icon: Users,
+      href: "/admin/users",
     },
     {
       label: "Challenges",
       value: stats.activeChallenges.toLocaleString(),
       detail: "Active and passed",
       icon: Layers3,
+      href: "/admin/trading/accounts",
     },
     {
       label: "Paid orders",
       value: rangeOrders.toLocaleString(),
       detail: "Last " + visibleChart.length + " days",
       icon: CreditCard,
+      href: "/admin/purchases",
     },
   ];
   const tasks = [
@@ -206,36 +211,24 @@ export default function AdminDashboardClient() {
       icon: Ticket,
       href: "/admin/coupons",
     },
-    { label: "Users", icon: Users, href: "/admin/users" },
+    { label: "Infrastructure health", icon: Activity, href: "/admin/infrastructure-health" },
   ];
   return (
-    <div className="ws-home mx-auto max-w-7xl">
+    <div className="ws-home admin-overview mx-auto">
       <div className="ws-title">
-        <h2>Business overview</h2>
+        <h1>Business overview</h1>
         <div className="ws-tabs">
-          {(["week", "month"] as const).map((k) => (
+          {([7, 14, 30] as const).map((k) => (
             <button
               key={k}
               aria-pressed={range === k}
               onClick={() => setRange(k)}
             >
-              {k === "week" ? "7 days" : "30 days"}
+              {k} days
             </button>
           ))}
         </div>
       </div>
-      <section className="ws-kpis">
-        {cards.map(({ label, value, detail, icon: Icon }) => (
-          <div className="ws-box" key={label}>
-            <div>
-              <Icon size={17} />
-              {label}
-            </div>
-            <strong>{value}</strong>
-            <small>{detail}</small>
-          </div>
-        ))}
-      </section>
       <div className="ws-split">
         <section className="ws-box ws-chart">
           <div className="ws-rowhead">
@@ -266,11 +259,11 @@ export default function AdminDashboardClient() {
             data={visibleChart}
             dataKey={chart}
             height={218}
-            color="#008a72"
+            color="#d9f99a"
           />
         </section>
-        <section className="ws-hero ws-tasks">
-          <h3>Operations</h3>
+        <section className="ws-box ws-tasks">
+          <h3>Needs attention</h3>
           {tasks.map(({ label, icon: Icon, count, href }) => (
             <Link key={label} href={href}>
               <Icon size={17} />
@@ -281,6 +274,18 @@ export default function AdminDashboardClient() {
           ))}
         </section>
       </div>
+      <section className="ws-kpis">
+        {cards.map(({ label, value, detail, icon: Icon, href }) => (
+          <div className="ws-box" key={label}>
+            <div className="admin-kpi-head">
+              <span className="flex items-center gap-2"><Icon size={17} />{label}</span>
+              <Link href={href} aria-label={label + " details"}><ArrowUpRight size={15} /></Link>
+            </div>
+            <strong>{value}</strong>
+            <small>{detail}</small>
+          </div>
+        ))}
+      </section>
       <div className="ws-split">
         <section className="ws-box ws-list">
           <div className="ws-rowhead">
