@@ -138,7 +138,7 @@ export function AdminWorkspace({ children, role }: { children: ReactNode; role: 
             )}
           </div>
         </header>
-        <main className="admin-content">{children}</main>
+        <main className="admin-content" data-section={activeItem?.href}>{children}</main>
       </div>
       <dialog ref={searchRef} className="admin-search-dialog" onClick={event => { if (event.target === event.currentTarget) searchRef.current?.close(); }} aria-labelledby="admin-search-title">
         <section data-lenis-prevent="">

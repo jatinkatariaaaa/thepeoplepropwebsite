@@ -1,0 +1,127 @@
+/* Keep the admin page within its column, including inside grid tracks with long values. */
+.admin-content :where(.grid > *, fieldset, label, .g-glass-light) { min-width: 0; }
+.admin-content :where(p, dd, label, h1, h2, h3, small) { overflow-wrap: anywhere; }
+.admin-content :where(input, select, textarea) { max-width: 100%; }
+.admin-content > div > .mb-8:first-child { margin-bottom: 20px; }
+.admin-content :where(.ops-panel, .record-surface) { overflow-wrap: anywhere; }
+.admin-content .g-btn-lime { color: var(--admin-lime-ink); }
+.admin-content .record-surface {
+  min-width: 0;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 19px;
+  box-shadow: var(--admin-shadow);
+}
+.record-scroll { overflow-x: auto; max-width: 100%; border-radius: 18px; scrollbar-width: thin; }
+.record-scroll th, .record-scroll td { padding: 14px 16px; font-size: 13px; }
+.record-scroll th { padding-block: 12px; font-size: 12px; }
+.record-scroll td :where(p, span) { white-space: normal; overflow-wrap: anywhere; }
+.record-scroll td :where(p, span):not(.truncate) { max-width: 34ch; }
+.record-scroll td > div { max-width: 340px; white-space: normal; }
+.record-scroll td .truncate { white-space: nowrap; }
+.record-scroll td { min-width: 92px; }
+.record-scroll td:first-child { min-width: 150px; }
+.record-scroll td:last-child { padding-right: 20px; }
+.admin-content[data-section="/admin/trading/accounts"] .record-scroll:has([aria-label="Account actions"] + div) { padding-bottom: 310px; }
+.admin-content[data-section="/admin/trading/accounts"] .record-scroll td:last-child { min-width: 100px; }
+.admin-content[data-section="/admin/trading/accounts"] .record-scroll td:last-child > div { max-width: none; }
+.record-list { padding: 4px 18px; }
+.record-list li + li { border-top: 1px solid var(--ws-line); }
+.record-list small { font-size: 12px; color: var(--ws-soft); }
+.record-event, .record-notice {
+  display: flex; align-items: center; gap: 16px;
+  width: 100%; padding: 18px 5px; text-align: left; font-size: 14px;
+}
+.record-event time { color: var(--ws-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.record-event::before {
+  content: ""; width: 9px; height: 9px; flex-shrink: 0; background: var(--ws-accent);
+  border-radius: 50%; box-shadow: 0 0 0 4px var(--admin-subtle);
+}
+.record-event > span:last-child { margin-left: auto; flex-shrink: 0; color: var(--ws-accent); }
+.record-event:hover strong, .record-notice button:hover strong { color: var(--ws-accent); }
+.review-queue .ops-payout-list { max-height: clamp(360px,62dvh,720px); }
+.review-queue .ops-payout-list b { max-width: 42%; font-size: 13px; }
+.review-queue .ops-receipt dt { flex-shrink: 0; }
+.review-queue .ops-payout-list button { border-bottom: 1px solid var(--ws-line); }
+.admin-content .metric-strip, .stat-editor {
+  display: grid; gap: 16px; grid-template-columns: repeat(3,minmax(0,1fr));
+}
+.metric-strip > :first-child {
+  color: #f6f6f6; background: linear-gradient(125deg,#292929,#151515); border-color: #333;
+}
+.metric-strip > :first-child small { color: #ccc; }
+.metric-strip > :first-child b { color: var(--admin-lime); }
+.metric-strip .ops-panel b {
+  display: block; font-size: clamp(22px, 2.1vw, 32px); letter-spacing: -.04em;
+  line-height: 1.2; margin-top: 12px; font-variant-numeric: tabular-nums;
+}
+.metric-strip button:hover { border-color: var(--ws-accent); }
+.stat-editor { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+.stat-editor button, .admin-content[data-section="/admin/faqs"] .ops-panel button {
+  display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 10px; background: var(--admin-subtle);
+}
+.stat-editor input { font-size: 20px; padding: 8px; border-radius: 10px; }
+.coupon-editor { display: grid; gap: 18px; align-items: start; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); }
+.coupon-preview { position: sticky; top: 90px; }
+.cert-gallery { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,228px),1fr)); gap: 12px; padding: 0 16px 16px; max-height: 74dvh; overflow-y: auto; scrollbar-width: thin; }
+.cert-tile {
+  text-align: left; padding: 18px; display: grid; align-content: start; gap: 5px;
+  border-radius: 16px; font-size: 13px; line-height: 1.4; min-height: 174px; color: #fff;
+  background: linear-gradient(125deg,#161616,#292929); border: 1px solid #383838;
+}
+.cert-tile > span:first-child, .cert-tile > b { color: var(--admin-lime); }
+.cert-tile > strong { font-size: 17px; letter-spacing: -.02em; margin-top: 10px; }
+.cert-tile > small { color: #c8c8c8; }
+.cert-tile:hover { border-color: var(--ws-accent); }
+.admin-content[data-section="/admin/settings"] > div > .flex > .space-y-1 { padding: 12px; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 18px; align-self: flex-start; }
+.admin-content[data-section="/admin/settings"] > div > .flex > .space-y-1 button { font-size: 14px; }
+.admin-content[data-section="/admin/settings"] > div > .flex > .space-y-1 button.text-white { background: var(--admin-lime); color: var(--admin-lime-ink); }
+.admin-content :is(.ops-primary, .ops-tabs button, .ops-status, .record-event, .record-notice button, .cert-tile) { cursor: pointer; }
+.admin-content .ops-primary:disabled { cursor: not-allowed; }
+@media (max-width: 800px) {
+  .coupon-editor { grid-template-columns: minmax(0,1fr); }
+  .coupon-preview { grid-row: 1; position: static; }
+  .admin-content .metric-strip { gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .metric-strip > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .record-scroll, .record-scroll table, .record-scroll tbody { display: block; width: 100%; }
+  .record-scroll table { white-space: normal; }
+  .record-scroll thead { display: block; overflow-x: auto; background: var(--paper-2); }
+  .record-scroll thead tr { display: flex; width: max-content; }
+  .record-scroll th { padding: 12px 9px; white-space: nowrap; }
+  .record-scroll th:not(:has(svg)) { display: none; }
+  .record-scroll tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 12px; padding: 18px 14px; }
+  .admin-content .record-scroll tbody tr td { display: block; padding: 0; min-width: 0; white-space: normal; }
+  .record-scroll td:first-child, .record-scroll td:last-child, .record-scroll td:has(input,select), .record-scroll td[colspan] { grid-column: 1 / -1; }
+  .record-scroll td[data-label]:not([data-label=""])::before {
+    content: attr(data-label); display: block; font-size: 11px; font-weight: 500; color: var(--ws-soft); margin-bottom: 5px;
+  }
+  .record-scroll td > div { max-width: 100%; }
+  .record-scroll td > .flex { flex-wrap: wrap; }
+  .record-scroll td .truncate { white-space: normal; }
+  .admin-content .record-scroll td :where(span,p) { max-width: 100%; }
+  .record-scroll td :is(button, a) { min-height: 30px; }
+  .admin-content[data-section="/admin/trading/accounts"] .record-scroll:has([aria-label="Account actions"] + div) { padding-bottom: 0; }
+  .admin-content[data-section="/admin/trading/accounts"] .record-scroll [aria-label="Account actions"] + div { position: static; width: 100%; }
+  .record-event { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  .record-event::before { display: none; }
+  .record-event time { grid-column: 1 / -1; }
+  .record-notice { flex-direction: column; align-items: start; gap: 10px; }
+  .admin-content[data-section="/admin/settings"] > div > .flex > .space-y-1 { display: flex; gap: 4px; overflow: auto; }
+  .admin-content[data-section="/admin/settings"] > div > .flex > .space-y-1 button { flex-shrink: 0; width: auto; }
+  .admin-content .ops-panel { overflow-wrap: anywhere; }
+  .admin-content .ops-panel .ops-status { padding: 0 9px; }
+  .admin-content .grid-cols-2:has(> label input) { grid-template-columns: 1fr; }
+}
+.admin-content :where(.ops-panel, .record-list, .record-scroll) .flex > :not(.shrink-0) { min-width: 0; }
+.admin-content[data-section="/admin/resets"] .grid label input { width: 100%; }
+.admin-content[data-section="/admin/certificates"] .grid > .g-glass-light { max-width: 100%; }
+.admin-content[data-section="/admin/certificates"] :is(select, input) { width: 100%; min-width: 0; }
+.admin-content[data-section="/admin/certificates"] input[type="checkbox"] { width: auto; }
+.admin-content .record-scroll td > div button { flex-shrink: 0; }
+[data-admin-theme="dark"] .admin-content :is(.text-slate-500,.text-slate-600,.text-gray-500,.text-gray-600) { color: var(--ws-soft); }
+[data-admin-theme="dark"] .admin-content :is(.text-gray-800,.text-gray-900,.text-slate-900) { color: var(--ws-ink); }
+[data-admin-theme="dark"] .admin-content :is(.bg-gray-50,.bg-slate-50,.bg-gray-100,.bg-slate-100) { background-color: var(--admin-subtle); }
+[data-admin-theme="dark"] .admin-content .text-white.bg-\[var\(--ink-950\)\] :is(.text-white,.text-white\/70,.text-white\/50) { color: var(--admin-lime-ink); }
+.admin-content[data-section="/admin/reports"] .metric-strip .ops-panel b { overflow-wrap: anywhere; }

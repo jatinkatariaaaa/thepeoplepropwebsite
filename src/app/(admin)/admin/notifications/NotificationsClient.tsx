@@ -301,7 +301,17 @@ export function NotificationsClient({ initialNotifications, unreadCount, typeCou
       </div>
 
       {/* Table */}
-      <AdminTable data={filteredNotifications} columns={columns} pageSize={15} />
+      <AdminTable data={filteredNotifications} columns={columns} pageSize={15}
+        listTitle="Inbox" searchable={false} renderItem={n => (
+          <div className="record-notice">
+            <button className="min-w-0 flex-1 text-left" type="button" onClick={() => openViewModal(n)}>
+              <small className="capitalize">{n.type.replaceAll("_", " ")} · {n.severity} · {format(new Date(n.created_at), "MMM d, HH:mm")}</small>
+              <strong className="mt-1 block">{!n.is_read && <span className="mr-2 inline-block size-2 rounded-full bg-emerald-500" />}{n.title}</strong>
+              <span className="mt-1 line-clamp-2 text-[var(--ws-soft)]">{n.message}</span>
+            </button>
+            {!n.is_read && <button type="button" className="ops-status" disabled={loading === n.id} onClick={() => handleMarkRead(n)}>Mark read</button>}
+          </div>
+        )} />
 
       {/* View Modal */}
       <AdminModal

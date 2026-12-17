@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { ReviewQueue } from "@/components/admin/ReviewQueue";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { ColumnDef } from "@tanstack/react-table";
@@ -332,7 +333,17 @@ export function PaymentsClient({ initialTransactions, statusCounts, gatewayTotal
       </div>
 
       {/* Table */}
-      <AdminTable data={filteredTxns} columns={columns} pageSize={15} />
+      <ReviewQueue rows={filteredTxns} title="Transactions" action="Review payment" onReview={openViewModal}
+        summary={t => Number(t.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 8 }) + " " + (t.currency || "")}
+        details={t => [
+          ["Transaction ID", t.transaction_id || "—"],
+          ["Amount", String(t.amount) + " " + (t.currency || "")],
+          ["Gateway", gatewayConfig[t.gateway]?.label || t.gateway],
+          ["Method", t.payment_method || "—"],
+          ["Date", format(new Date(t.created_at), "MMM d, yyyy HH:mm")],
+        ]}>
+        <AdminTable data={filteredTxns} columns={columns} pageSize={15} />
+      </ReviewQueue>
 
       {/* View Transaction Modal */}
       <AdminModal

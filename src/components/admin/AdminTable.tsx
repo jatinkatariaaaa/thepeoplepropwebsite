@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -19,6 +19,8 @@ interface AdminTableProps<T> {
   data: T[];
   columns: ColumnDef<T>[];
   searchable?: boolean;
+  renderItem?: (item: T) => ReactNode;
+  listTitle?: string;
   globalFilter?: string;
   setGlobalFilter?: (value: string) => void;
   pageSize?: number;
@@ -36,12 +38,15 @@ export function AdminTable<T>({
   data,
   columns,
   searchable = true,
+  renderItem,
+  listTitle = "List",
   globalFilter,
   setGlobalFilter,
   pageSize = 10,
   loading = false,
   serverControls,
 }: AdminTableProps<T>) {
+  const [ledger, setLedger] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [internalGlobalFilter, setInternalGlobalFilter] = useState("");
 
@@ -70,12 +75,13 @@ export function AdminTable<T>({
       pagination: { pageSize },
     },
   });
-  const total = serverControls?.total ?? data.length;
+  const total = serverControls?.total ?? table.getFilteredRowModel().rows.length;
 
   return (
-    <div className="w-full">
+    <div className="admin-records w-full min-w-0">
+      {(searchable || renderItem) && <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       {searchable && (
-        <div className="mb-4 relative w-full sm:w-96">
+        <div className="relative w-full sm:w-96">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-400)]" />
           <input
             type="text"
@@ -87,8 +93,16 @@ export function AdminTable<T>({
         </div>
       )}
 
-      <div className="rounded-2xl border border-[var(--border)] bg-white overflow-visible shadow-sm">
-        <div className={serverControls ? "overflow-x-auto" : "overflow-visible"}>
+      {renderItem && <div className="ops-tabs">
+        <button type="button" aria-pressed={!ledger} onClick={() => setLedger(false)}>{listTitle}</button>
+        <button type="button" aria-pressed={ledger} onClick={() => setLedger(true)}>Table</button>
+      </div>}
+      </div>}
+      <div className="record-surface">
+        {renderItem && !ledger && !loading && table.getRowModel().rows.length > 0 ? (
+          <ul className="record-list">{table.getRowModel().rows.map(row => <li key={row.id}>{renderItem(row.original)}</li>)}</ul>
+        ) : (
+        <div className="record-scroll" tabIndex={0} role="region" aria-label="Results table">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-[var(--paper-2)] border-b border-[var(--border)] text-[var(--ink-500)] font-semibold">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -132,7 +146,7 @@ export function AdminTable<T>({
                 table.getRowModel().rows.map((row) => (
                   <tr key={row.id} className="hover:bg-[var(--paper-2)] transition-colors">
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-6 py-4">
+                      <td key={cell.id} className="px-6 py-4" data-label={typeof cell.column.columnDef.header === "string" ? cell.column.columnDef.header : undefined}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
@@ -142,10 +156,11 @@ export function AdminTable<T>({
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Pagination */}
         {(table.getPageCount() > 1 || Boolean(serverControls && total)) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 border-t border-[var(--border)] bg-[var(--paper-2)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 border-t border-[var(--border)] bg-[var(--paper-2)] rounded-b-2xl">
             <div className="text-sm text-[var(--ink-500)]" aria-live="polite">
               Showing{" "}
               <span className="font-medium text-[var(--ink-950)]">

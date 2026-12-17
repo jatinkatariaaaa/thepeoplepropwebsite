@@ -1,5 +1,6 @@
 import "@/app/workspace.css";
 import "./admin-workspace.css";
+import "./admin-records.css";
 import { AdminWorkspace } from "@/components/admin/AdminWorkspace";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@supabase/ssr";

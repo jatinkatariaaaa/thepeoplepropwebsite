@@ -12,6 +12,7 @@ export default function RiskDashboardPage() {
   const [nearingDaily, setNearingDaily] = useState<any[]>([]);
   const [nearingMax, setNearingMax] = useState<any[]>([]);
   const [passingSoon, setPassingSoon] = useState<any[]>([]);
+  const [counts, setCounts] = useState<number[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   const supabase = createBrowserClient(
@@ -79,6 +80,7 @@ export default function RiskDashboardPage() {
         }
       });
 
+      setCounts([dailyRisk.length, maxRisk.length, passing.length]);
       setNearingDaily(dailyRisk.sort((a, b) => b.riskPct - a.riskPct).slice(0, 5));
       setNearingMax(maxRisk.sort((a, b) => b.riskPct - a.riskPct).slice(0, 5));
       setPassingSoon(passing.sort((a, b) => b.progressPct - a.progressPct).slice(0, 5));
@@ -100,17 +102,22 @@ export default function RiskDashboardPage() {
         </div>
       </div>
 
+      {counts ? <div className="metric-strip">
+        {["Near daily limit", "Near overall limit", "Near profit target"].map((title, i) => (
+          <section className="ops-panel" key={title}><small>{title}</small><b>{counts[i]}</b></section>
+        ))}
+      </div> : <p role="alert" className="ops-panel">Account risk data is unavailable. Refresh to retry.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Left Col: Alerts */}
-        <div className="lg:col-span-1 space-y-6">
+        <div className="lg:col-span-1 lg:order-last min-w-0 space-y-6">
           <div className="bg-white rounded-2xl border border-[var(--border)] overflow-hidden">
             <div className="p-4 border-b border-[var(--border)] bg-[var(--paper)] flex items-center justify-between">
               <h3 className="font-bold text-[14px] text-[var(--ink-950)] flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-600" /> Recent Alerts
               </h3>
             </div>
-            <div className="divide-y divide-[var(--border)]">
+            <div data-lenis-prevent="" className="divide-y divide-[var(--border)] max-h-[64dvh] overflow-y-auto [overflow-wrap:anywhere]">
               {alerts.length === 0 ? (
                 <div className="p-6 text-center text-[var(--ink-500)] text-[13px]">No recent alerts.</div>
               ) : (
