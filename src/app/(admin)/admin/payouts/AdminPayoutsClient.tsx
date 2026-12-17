@@ -52,6 +52,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
   const [payouts, setPayouts] = useState<Payout[]>(initialPayouts);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
 
   const [selectedPayout, setSelectedPayout] = useState<Payout | null>(null);
@@ -74,6 +75,9 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
       return true;
     });
   }, [payouts, statusFilter, searchQuery]);
+
+  const highlighted = filteredPayouts.find(payout => payout.id === reviewId) ?? filteredPayouts[0];
+  const money = (amount: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
 
   const handleAction = async () => {
     if (!selectedPayout || !actionType) return;
@@ -114,6 +118,7 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
   };
 
   const openViewModal = (payout: Payout) => {
+    setReviewId(payout.id);
     setSelectedPayout(payout);
     setIsViewModalOpen(true);
   };
@@ -268,11 +273,11 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
           { key: "total", label: "Total Volume", count: payouts.length, icon: TrendingUp, color: "text-[var(--ink-700)]", bg: "bg-[var(--paper-2)]", amount: totalPaidAmount + totalPendingAmount },
         ].map((stat) => {
           const Icon = stat.icon;
-          const isActive = statusFilter === stat.key;
+          const isActive = statusFilter === (stat.key === "total" ? "all" : stat.key);
           return (
             <button
               key={stat.key}
-              onClick={() => setStatusFilter(isActive ? "all" : stat.key)}
+              onClick={() => setStatusFilter(isActive || stat.key === "total" ? "all" : stat.key)}
               className={`p-4 rounded-2xl border transition-all text-left ${
                 isActive
                   ? "border-[var(--ink-950)] bg-[var(--ink-950)] text-white shadow-md"
@@ -313,7 +318,30 @@ export function AdminPayoutsClient({ initialPayouts, statusCounts, totalPendingA
       </div>
 
       {/* Table */}
-      <AdminTable data={filteredPayouts} columns={columns} pageSize={15} />
+      <div className="admin-payout-layout">
+        <section className="admin-data-panel">
+          <h2 className="mb-4 text-base font-semibold">Request queue</h2>
+          <AdminTable data={filteredPayouts} columns={columns} pageSize={15} />
+        </section>
+        {highlighted && (
+          <section className="admin-data-panel">
+            <h2 className="text-base font-semibold">Payout breakdown</h2>
+            <p className="mt-3 truncate text-sm text-[var(--ink-500)]">{highlighted.profiles?.display_name || highlighted.profiles?.email || "Trader"}</p>
+            <div className="my-4 rounded-xl bg-[var(--paper-2)] p-4">
+              <small className="text-[var(--ink-500)]">Requested payout</small>
+              <p className="text-2xl font-semibold">{money(Number(highlighted.amount))}</p>
+            </div>
+            <dl className="space-y-3 text-sm">
+              <div className="flex justify-between gap-3"><dt>Gross profit</dt><dd>{money(Number(highlighted.profit))}</dd></div>
+              <div className="flex justify-between gap-3"><dt>Trader split</dt><dd>{highlighted.profit_split}%</dd></div>
+              {highlighted.stipend_amount ? <div className="flex justify-between gap-3"><dt>Stipend</dt><dd>{money(Number(highlighted.stipend_amount))}</dd></div> : null}
+              {highlighted.fee_refund_amount ? <div className="flex justify-between gap-3"><dt>Fee refund</dt><dd>{money(Number(highlighted.fee_refund_amount))}</dd></div> : null}
+              <div className="flex justify-between gap-3"><dt>Status</dt><dd>{statusConfig[highlighted.status]?.label || highlighted.status}</dd></div>
+            </dl>
+            <button type="button" className="admin-review-button" onClick={() => openViewModal(highlighted)}>Review request</button>
+          </section>
+        )}
+      </div>
 
       {/* View Modal */}
       <AdminModal
